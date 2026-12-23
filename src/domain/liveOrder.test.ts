@@ -326,3 +326,69 @@ describe('buildOrderViewFromApi: предложение готово и опла
     expect(view.scenarioId).toBe('paid')
   })
 })
+
+describe('buildOrderViewFromApi: нестандартные сочетания proposed и pending', () => {
+  it('заявка только с proposed показывает будущий итог, а не «Пока не рассчитан»', () => {
+    const response = seedResponse()
+    response.order.items = response.order.items.map((item) => ({
+      ...item,
+      status: 'pending' as const,
+      supplierName: null,
+      supplierSku: null,
+      unitPriceKopecks: null,
+      lineTotalKopecks: null,
+      shippingEta: null,
+    }))
+    const first = response.order.items[0]!
+    first.status = 'proposed'
+    first.supplierName = 'Товар поставщика'
+    first.supplierSku = 'SKU-1'
+    first.unitPriceKopecks = 100000
+    first.lineTotalKopecks = 100000 * first.quantity
+    first.shippingEta = '2-3 рабочих дня после оплаты'
+    response.status = { ...response.status, effectiveScenario: 'clarification' }
+
+    const view = buildOrderViewFromApi(baseOrder, response)
+
+    expect(view.matchedCount).toBe(0)
+    expect(view.totalKopecks).toBeNull()
+    expect(view.proposedExtraKopecks).toBe(100000 * first.quantity)
+    expect(view.potentialTotalKopecks).toBe(100000 * first.quantity)
+    expect(plain(view.totalNote)).toContain('Пока ни одна позиция не входит в итог')
+    expect(plain(view.totalNote)).toContain('ещё 9 позиций ждут подбора')
+    expect(plain(view.action.text)).toContain('Ещё 9 позиций ждут подбора')
+    expect(plain(view.statusLead)).toContain('По позиции 1 уже есть найденный вариант')
+  })
+
+  it('смешанный случай proposed + pending не обещает окончательный счёт после одного подтверждения', () => {
+    const response = seedResponse()
+    const first = response.order.items.find((item) => item.id === 1)!
+    first.status = 'pending'
+    first.supplierName = null
+    first.supplierSku = null
+    first.unitPriceKopecks = null
+    first.lineTotalKopecks = null
+    first.shippingEta = null
+    const tenth = response.order.items.find((item) => item.id === 10)!
+    tenth.status = 'proposed'
+    tenth.supplierName = 'Тройник ПВХ ... 45°'
+    tenth.supplierSku = 'SKU-10'
+    tenth.unitPriceKopecks = 124500
+    tenth.lineTotalKopecks = 498000
+    tenth.shippingEta = '5-7 рабочих дней после оплаты'
+    response.status = { ...response.status, effectiveScenario: 'clarification' }
+
+    const view = buildOrderViewFromApi(baseOrder, response)
+    const matchedTotal = response.order.items
+      .filter((item) => item.status === 'matched')
+      .reduce((sum, item) => sum + (item.lineTotalKopecks ?? 0), 0)
+
+    expect(view.matchedCount).toBe(8)
+    expect(view.pendingCount).toBe(2)
+    expect(view.totalKopecks).toBe(matchedTotal)
+    expect(view.potentialTotalKopecks).toBe(matchedTotal + 498000)
+    expect(plain(view.totalNote)).toContain('ещё 1 позиция ждёт подбора')
+    expect(plain(view.totalNote)).not.toContain('счёт станет окончательным')
+    expect(plain(view.action.text)).toContain('итог по подтверждённым позициям составит')
+  })
+})

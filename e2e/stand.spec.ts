@@ -167,6 +167,7 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
 
     await page.getByTestId('save-button').click()
     await expect(page.locator('#toast')).toContainText(/Сохранено из формы · версия \d+/)
+    await expect(page.locator('#topbar h1')).toBeFocused()
     await expect(page.getByTestId('topbar-stage')).toHaveText('Ждём вашего решения')
     await expect(page.getByTestId('topbar-payment')).toHaveText('Ожидает оплаты')
     await expect(page.locator('#dirty-flag')).toBeHidden()
@@ -207,6 +208,7 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
     await expect(page.getByTestId('payer-name')).toHaveValue('ООО Учебный покупатель')
     await expect(page.locator('#dirty-flag')).toBeHidden()
     await expect(page.locator('#toast')).toContainText('Несохранённые изменения отменены')
+    await expect(page.locator('#topbar h1')).toBeFocused()
 
     // Пока CRM редактирует форму, заявку меняют снаружи (другая вкладка/API)
     await page.getByTestId('payer-name').fill('ООО «Черновик»')

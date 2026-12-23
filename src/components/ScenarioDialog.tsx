@@ -1,4 +1,5 @@
-import { Check, X } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Copy, X } from 'lucide-react'
 import {
   DEFAULT_SCENARIO,
   SCENARIOS,
@@ -6,6 +7,7 @@ import {
   type ScenarioId,
 } from '../domain/scenarios'
 import { useModalDialog } from '../hooks/useModalDialog'
+import { copyText } from '../lib/clipboard'
 import { cx } from '../lib/cx'
 import styles from './ScenarioDialog.module.css'
 
@@ -14,6 +16,7 @@ interface ScenarioDialogProps {
   current: ScenarioId
   onSelect: (id: ScenarioId) => void
   onClose: () => void
+  onNotify?: (message: string) => void
 }
 
 const mainIds = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'main')
@@ -27,8 +30,27 @@ const QUICK_POINTS: ReadonlyArray<{ id: ScenarioId; title: string; note: string 
 ]
 
 /** Переключатель демо-сценариев: позволяет оценить, как меняется интерфейс. */
-export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDialogProps) {
+export function ScenarioDialog({
+  open,
+  current,
+  onSelect,
+  onClose,
+  onNotify,
+}: ScenarioDialogProps) {
   const ref = useModalDialog(open)
+  const [copied, setCopied] = useState(false)
+
+  const copyLink = async () => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('scenario', current)
+    const ok = await copyText(url.toString())
+    if (ok) {
+      setCopied(true)
+      onNotify?.('Ссылка на состояние скопирована')
+    } else {
+      onNotify?.('Не удалось скопировать ссылку — скопируйте адрес из строки браузера')
+    }
+  }
 
   return (
     <dialog
@@ -112,10 +134,21 @@ export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDia
           </div>
         </div>
 
-        <p className={styles.foot}>
-          Выбранное состояние сохраняется в адресе страницы — ссылкой на любой сценарий можно
-          поделиться.
-        </p>
+        <div className={styles.footRow}>
+          <p className={styles.foot}>
+            Выбранное состояние сохраняется в адресе страницы — ссылкой на любой сценарий можно
+            поделиться.
+          </p>
+          <button
+            type="button"
+            className={styles.copyButton}
+            onClick={() => void copyLink()}
+            data-testid="copy-scenario-link"
+          >
+            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+          </button>
+        </div>
       </div>
     </dialog>
   )

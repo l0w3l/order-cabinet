@@ -122,6 +122,28 @@ describe('Кабинет покупателя: базовый сценарий',
     )
   })
 
+  it('копирует реквизиты покупателя и ссылку на состояние', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    openAt('?scenario=clarification')
+
+    await user.click(screen.getByTestId('copy-payer'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const payerText = String(writeText.mock.calls[0]?.[0])
+    expect(payerText).toContain('ООО Учебный покупатель')
+    expect(payerText).toContain('ИНН: 0000000000')
+    expect(payerText).toContain('Email: buyer@example.com')
+    expect(screen.getByTestId('toast')).toHaveTextContent('Реквизиты покупателя скопированы')
+
+    await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
+    await user.click(screen.getByTestId('copy-scenario-link'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
+    expect(String(writeText.mock.calls[1]?.[0])).toContain('?scenario=received')
+    expect(screen.getByTestId('toast')).toHaveTextContent('Ссылка на состояние скопирована')
+  })
+
   it('откатывается к базовому сценарию при неизвестном значении в URL', () => {
     openAt('?scenario=unknown-scenario')
 
@@ -288,6 +310,11 @@ describe('Действия покупателя в прототипе', () => {
       'После подтверждения варианта 131 786 ₽ + 4 980 ₽ = 136 766 ₽',
     )
     expect(plain(screen.getByTestId('potential-total').textContent)).toBe('136 766 ₽')
+    // В уточнении у позиции 10 уже есть цена — подпись не должна говорить «без цены»
+    expect(screen.getByTestId('pending-breakdown')).toHaveTextContent(
+      '1 позиция ждёт подтверждения — не входит в итог',
+    )
+    expect(screen.getByTestId('pending-breakdown')).not.toHaveTextContent('без цены')
 
     // В карточке позиции покупатель видит вариант, который ему предлагают подтвердить
     const proposed = screen.getAllByTestId('item-proposed')
@@ -314,6 +341,20 @@ describe('Действия покупателя в прототипе', () => {
       'В счёт включены все 10 позиций',
     )
     expect(window.location.search).toBe('?scenario=offer_ready')
+  })
+
+  it('закреплённая мобильная панель предлагает главное действие текущего состояния', async () => {
+    const user = userEvent.setup()
+    openAt('?scenario=clarification')
+
+    const bar = screen.getByTestId('mobile-action-bar')
+    const barAction = within(bar).getByTestId('bar-primary-action')
+    expect(barAction).toHaveTextContent('Подтвердить вариант')
+    expect(bar.querySelector('[data-download-invoice]')).toBeInTheDocument()
+
+    await user.click(barAction)
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')
+    expect(within(screen.getByTestId('mobile-action-bar')).getByTestId('bar-primary-action')).toHaveTextContent('Оплатить счёт')
   })
 
   it('«Задать вопрос менеджеру» открывает информационный диалог', async () => {
@@ -412,13 +453,17 @@ function setLiveApi(enabled: boolean) {
   else delete target.__ORDER_API_BASE__
 }
 
-function mockApi(response: unknown) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+function jsonResponse(response: unknown): Response {
+  return {
     ok: true,
     status: 200,
     headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
     json: async () => response,
-  } as unknown as Response)
+  } as unknown as Response
+}
+
+function mockApi(response: unknown) {
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(response))
 }
 
 describe('Режим стенда: заявка из API', () => {
@@ -501,12 +546,7 @@ describe('Режим стенда: заявка из API', () => {
     expect(document.getElementById('top')).toHaveAttribute('data-live', 'false')
     expect(plain(screen.getByTestId('order-total').textContent)).toBe('131 786 ₽')
 
-    fetchSpy.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
-      json: async () => live,
-    } as unknown as Response)
+    fetchSpy.mockResolvedValueOnce(jsonResponse(live))
     await user.click(screen.getByRole('button', { name: 'Повторить' }))
 
     await waitFor(() => expect(document.getElementById('top')).toHaveAttribute('data-live', 'true'))
@@ -529,6 +569,37 @@ describe('Режим стенда: заявка из API', () => {
         await vi.advanceTimersByTimeAsync(10_000)
       })
       expect(fetchSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('показывает уведомление, когда заявка обновилась из API во время опроса', async () => {
+    vi.useFakeTimers()
+    try {
+      const live = liveFixture()
+      const fetchSpy = mockApi(live)
+      openAt()
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      const updated = structuredClone(live)
+      updated.meta.version = 2
+      updated.meta.updatedAt = '2026-12-23T10:05:00.000Z'
+      updated.summary.totalKopecks = 13978600
+      fetchSpy.mockResolvedValue(jsonResponse(updated))
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      const toast = screen.getByTestId('toast')
+      expect(toast).toHaveTextContent('Заявка обновлена из CRM · версия 2')
+      expect(plain(toast.textContent)).toContain('итог 131 786 ₽ → 139 786 ₽')
     } finally {
       vi.useRealTimers()
     }

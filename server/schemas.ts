@@ -134,12 +134,18 @@ export const OrderItemSchema = Type.Object(
 
 export const OrderItemInputSchema = Type.Object(
   {
+    id: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        description: 'Необязательный id позиции: в PUT/PATCH берётся из URL, в POST назначается сервером',
+      }),
+    ),
     ...itemFields,
     lineTotalKopecks: lineTotalInput,
   },
   {
     description:
-      'Данные позиции для создания/замены. id назначается сервером (POST) или берётся из URL (PUT/PATCH). Для pending поля supplierName, supplierSku, unitPriceKopecks и shippingEta должны быть null',
+      'Данные позиции для создания/замены. id назначается сервером (POST) или берётся из URL (PUT/PATCH); если id передан в теле, он должен совпадать с URL. Для pending поля supplierName, supplierSku, unitPriceKopecks и shippingEta должны быть null',
     additionalProperties: false,
   },
 )

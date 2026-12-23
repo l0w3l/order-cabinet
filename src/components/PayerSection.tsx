@@ -1,7 +1,8 @@
-import { Building2, Store } from 'lucide-react'
+import { Building2, Copy, Store } from 'lucide-react'
 import { seller } from '../data/seller'
 import type { InvoiceView } from '../domain/orderView'
 import type { Payer } from '../domain/types'
+import { copyText } from '../lib/clipboard'
 import { cx } from '../lib/cx'
 import { useReveal } from '../hooks/useReveal'
 import styles from './PayerSection.module.css'
@@ -9,11 +10,28 @@ import styles from './PayerSection.module.css'
 interface PayerSectionProps {
   payer: Payer
   invoice: InvoiceView
+  onNotify?: (message: string) => void
 }
 
 /** Реквизиты покупателя/плательщика и продавца заявки. */
-export function PayerSection({ payer, invoice }: PayerSectionProps) {
+export function PayerSection({ payer, invoice, onNotify }: PayerSectionProps) {
   const { ref, revealed } = useReveal<HTMLElement>()
+
+  const copyPayer = async () => {
+    const text = [
+      payer.name,
+      `ИНН: ${payer.inn}`,
+      `КПП: ${payer.kpp}`,
+      `Адрес: ${payer.address}`,
+      `Email: ${payer.email}`,
+    ].join('\n')
+    const ok = await copyText(text)
+    onNotify?.(
+      ok
+        ? 'Реквизиты покупателя скопированы'
+        : 'Не удалось скопировать реквизиты — выделите текст вручную',
+    )
+  }
 
   return (
     <section ref={ref} className={cx(styles.section, revealed && styles.revealed)} aria-labelledby="payer-title">
@@ -61,6 +79,15 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
             </div>
           </dl>
 
+          <button
+            type="button"
+            className={styles.copyButton}
+            onClick={() => void copyPayer()}
+            data-testid="copy-payer"
+          >
+            <Copy size={14} aria-hidden="true" />
+            Скопировать реквизиты покупателя
+          </button>
         </article>
 
         <article className={styles.card} aria-labelledby="seller-card-title">
@@ -92,7 +119,6 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
               </div>
             )}
           </dl>
-
         </article>
       </div>
     </section>

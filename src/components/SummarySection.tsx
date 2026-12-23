@@ -44,17 +44,20 @@ function TotalCard({ view }: { view: OrderView }) {
   const badgeChip = view.totalBadgeTone === 'amber' ? 'chipAmber' : 'chipGreen'
 
   const matchedLabel = `${view.matchedCount} ${pluralRu(view.matchedCount, ['позиция', 'позиции', 'позиций'])} в сумме`
-  const pendingLabel =
-    view.pendingCount === 1
-      ? '1 позиция без цены — не входит в итог'
-      : `${view.pendingCount} ${pluralRu(view.pendingCount, ['позиция', 'позиции', 'позиций'])} без цены — не входят в итог`
-
   const proposedCount = view.pendingItems.filter((item) => item.proposedOffer !== null).length
+  const awaitingCount = view.pendingCount - proposedCount
+  const pendingLabel =
+    awaitingCount > 0 && proposedCount > 0
+      ? `${awaitingCount} без цены, ${proposedCount} ${pluralRu(proposedCount, ['ждёт', 'ждут', 'ждут'])} подтверждения — не входят в итог`
+      : proposedCount > 0
+        ? `${proposedCount} ${pluralRu(proposedCount, ['позиция', 'позиции', 'позиций'])} ${pluralRu(proposedCount, ['ждёт', 'ждут', 'ждут'])} подтверждения — ${pluralRu(proposedCount, ['не входит', 'не входят', 'не входят'])} в итог`
+        : `${view.pendingCount} ${pluralRu(view.pendingCount, ['позиция', 'позиции', 'позиций'])} без цены — ${pluralRu(view.pendingCount, ['не входит', 'не входят', 'не входят'])} в итог`
+
   const awaitingIds = view.pendingItems
     .filter((item) => item.proposedOffer === null)
     .map((item) => item.id)
   const hasProposedForecast =
-    view.totalKopecks !== null && view.proposedExtraKopecks > 0 && view.potentialTotalKopecks !== null
+    view.proposedExtraKopecks > 0 && view.potentialTotalKopecks !== null
   const hasPendingForecast =
     view.totalKopecks !== null && view.proposedExtraKopecks === 0 && awaitingIds.length > 0
 
@@ -82,19 +85,27 @@ function TotalCard({ view }: { view: OrderView }) {
       {hasProposedForecast && (
         <div className={styles.forecast} data-testid="total-forecast">
           <span className={styles.forecastLabel}>
-            {proposedCount === 1
-              ? 'После подтверждения варианта'
-              : 'После подтверждения вариантов'}
+            {view.totalKopecks === null
+              ? proposedCount === 1
+                ? 'Если подтвердить вариант'
+                : 'Если подтвердить варианты'
+              : proposedCount === 1
+                ? 'После подтверждения варианта'
+                : 'После подтверждения вариантов'}
           </span>{' '}
           <span className={styles.forecastFormula}>
-            <span className="num">{formatRub(view.totalKopecks!)}</span>{' '}
-            <span className={styles.forecastOp} aria-hidden="true">
-              +
-            </span>{' '}
-            <span className="num">{formatRub(view.proposedExtraKopecks)}</span>{' '}
-            <span className={styles.forecastOp} aria-hidden="true">
-              =
-            </span>{' '}
+            {view.totalKopecks !== null && (
+              <>
+                <span className="num">{formatRub(view.totalKopecks)}</span>{' '}
+                <span className={styles.forecastOp} aria-hidden="true">
+                  +
+                </span>{' '}
+                <span className="num">{formatRub(view.proposedExtraKopecks)}</span>{' '}
+                <span className={styles.forecastOp} aria-hidden="true">
+                  =
+                </span>{' '}
+              </>
+            )}
             <strong className="num" data-testid="potential-total">
               {formatRub(view.potentialTotalKopecks!)}
             </strong>
@@ -130,7 +141,7 @@ function TotalCard({ view }: { view: OrderView }) {
           </span>
         )}
         {view.pendingCount > 0 && (
-          <span className={cx(styles.breakItem, styles.breakPending)}>
+          <span className={cx(styles.breakItem, styles.breakPending)} data-testid="pending-breakdown">
             <span className={styles.dotAmber} aria-hidden="true" />
             {pendingLabel}
           </span>

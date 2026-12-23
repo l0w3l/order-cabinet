@@ -70,6 +70,7 @@ export function useLiveOrder(enabled: boolean): LiveOrderState {
 
     let cancelled = false
     let requestSeq = 0
+    let lastLoadAt = 0
     let controller: AbortController | null = null
 
     const markFailed = () => {
@@ -81,6 +82,7 @@ export function useLiveOrder(enabled: boolean): LiveOrderState {
     }
 
     const load = async () => {
+      lastLoadAt = Date.now()
       controller?.abort()
       const currentController = new AbortController()
       controller = currentController
@@ -97,7 +99,18 @@ export function useLiveOrder(enabled: boolean): LiveOrderState {
         const data: unknown = await response.json()
         if (cancelled || seq !== requestSeq) return
         if (isApiOrderResponse(data)) {
-          setSnapshot({ key: activeKey, data, failed: false })
+          setSnapshot((previous) => {
+            // Опрос раз в 10 секунд не должен вызывать лишние перерисовки, если ничего не изменилось.
+            if (
+              previous?.key === activeKey &&
+              !previous.failed &&
+              previous.data?.meta.updatedAt === data.meta.updatedAt &&
+              previous.data?.meta.version === data.meta.version
+            ) {
+              return previous
+            }
+            return { key: activeKey, data, failed: false }
+          })
         } else {
           markFailed()
         }
@@ -111,7 +124,8 @@ export function useLiveOrder(enabled: boolean): LiveOrderState {
     void load()
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void load()
+      // visibilitychange и focus часто приходят парой — не дублируем запрос
+      if (document.visibilityState === 'visible' && Date.now() - lastLoadAt > 500) void load()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)

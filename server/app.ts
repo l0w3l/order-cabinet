@@ -39,6 +39,7 @@ const BUYER_CSP = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'self'",
+  "object-src 'none'",
 ].join('; ')
 export const DEFAULT_ADMIN_USER = 'admin'
 export const DEFAULT_ADMIN_PASSWORD = 'demo-crm-853933'
@@ -86,6 +87,7 @@ REST API учебного стенда «Кабинет покупателя» (
 * Сервер сам пересчитывает \`lineTotalKopecks\` у позиций и \`summary.totalKopecks\`, проверяет согласованность этапа, оплаты и статусов позиций и возвращает \`422\` со списком путей при нарушениях.
 
 ### Доступ
+* Страницы стенда: кабинет покупателя — \`/\`, CRM — \`/admin/\` (HTTP Basic), Swagger UI — \`/docs\`, спецификация — \`/api/openapi.json\`.
 * \`GET\`-маршруты публичны — их использует кабинет покупателя.
 * Изменяющие маршруты (\`PUT\`, \`PATCH\`, \`POST\`, \`DELETE\`) и админка \`/admin\` защищены **HTTP Basic**: логин и пароль задаются переменными \`ADMIN_USER\` и \`ADMIN_PASSWORD\` (на демо-стенде по умолчанию \`admin\` / \`demo-crm-853933\`).
 * В Swagger UI нажмите **Authorize** и введите логин/пароль, чтобы выполнять изменяющие запросы.
@@ -182,8 +184,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     reply.header('X-Frame-Options', 'SAMEORIGIN')
     // Хэшированные ассеты Vite можно кэшировать навсегда, index.html и API — нет.
-    if (request.url.startsWith('/assets/')) {
+    const path = request.url.split('?')[0] ?? ''
+    if (path.startsWith('/assets/')) {
       reply.header('Cache-Control', 'public, max-age=31536000, immutable')
+    }
+    // Прямой заход на /index.html отдаёт статику в обход инъекции API-флага;
+    // закрываем его теми же заголовками, что и корневую страницу кабинета.
+    if (path === '/index.html') {
+      reply.header('Cache-Control', 'no-store')
+      reply.header('Content-Security-Policy', BUYER_CSP)
     }
     return payload
   })
@@ -539,11 +548,27 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
 
     if (fastifyError.validation) {
-      const details = fastifyError.validation.map((issue) => {
-        const missing = issue.params?.missingProperty
-        const path = `${(issue.instancePath ?? '').replace(/^\//, '').replace(/\//g, '.')}${missing ? `.${missing}` : ''}`.replace(/^\./, '')
+      const mapped = fastifyError.validation.map((issue) => {
+        const params = issue.params as { missingProperty?: string; additionalProperty?: string } | undefined
+        const key = params?.additionalProperty ?? params?.missingProperty
+        const basePath = (issue.instancePath ?? '').replace(/^\//, '').replace(/\//g, '.')
+        const path = key ? (basePath ? `${basePath}.${key}` : key) : basePath
         return { path, message: issue.message ?? 'Некорректное значение' }
       })
+      const extraPaths = mapped
+        .filter((issue) => issue.message === 'schema is false' && issue.path)
+        .map((issue) => issue.path)
+      const details = mapped
+        .filter((issue) => issue.message !== 'schema is false')
+        .map((issue) =>
+          !issue.path && issue.message.includes('additional propert') && extraPaths.length > 0
+            ? { ...issue, path: extraPaths[0]! }
+            : issue,
+        )
+        .filter(
+          (issue, index, all) =>
+            all.findIndex((candidate) => candidate.path === issue.path && candidate.message === issue.message) === index,
+        )
       return reply.code(400).send({
         error: { code: 'BAD_REQUEST', message: 'Запрос не прошёл проверку схемы', details },
       })

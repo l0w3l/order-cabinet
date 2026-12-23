@@ -384,7 +384,11 @@ export function buildOrderView(order: BaseOrder, scenarioId: ScenarioId): OrderV
     0,
   )
   const potentialTotalKopecks =
-    totalKopecks === null ? null : totalKopecks + proposedExtraKopecks
+    totalKopecks === null
+      ? proposedExtraKopecks > 0
+        ? proposedExtraKopecks
+        : null
+      : totalKopecks + proposedExtraKopecks
   const totalFinal = matchedCount > 0 && pendingCount === 0
 
   const { steps, stageIndex } = buildSteps(definition.stage)

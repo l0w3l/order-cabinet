@@ -108,3 +108,10 @@
 .block {
   width: 100%;
 }
+
+.compact {
+  flex: none;
+  width: 46px;
+  padding: 0;
+  gap: 0;
+}

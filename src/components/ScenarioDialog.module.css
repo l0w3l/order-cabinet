@@ -361,3 +361,39 @@
     margin-top: 0;
   }
 }
+
+.footRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.footRow .foot {
+  margin-top: 0;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 11px;
+  color: var(--forest-700);
+  background: var(--forest-50);
+  border: 1px solid var(--forest-100);
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.copyButton:hover {
+  background: #e6f4ed;
+  border-color: var(--forest-600);
+}

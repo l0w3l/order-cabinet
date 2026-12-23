@@ -164,7 +164,13 @@ describe('Система и публичное чтение', () => {
     expect(buyer.body).toContain("window.__ORDER_API_BASE__='api';")
     expect(buyer.headers['cache-control']).toBe('no-store')
     expect(buyer.headers['content-security-policy']).toContain("default-src 'self'")
+    expect(buyer.headers['content-security-policy']).toContain("object-src 'none'")
     expect(buyer.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'/)
+
+    const directIndex = await app.inject({ method: 'GET', url: '/index.html' })
+    expect(directIndex.statusCode).toBe(200)
+    expect(directIndex.headers['cache-control']).toBe('no-store')
+    expect(directIndex.headers['content-security-policy']).toContain("default-src 'self'")
   })
 })
 
@@ -682,7 +688,41 @@ describe('OpenAPI / Swagger', () => {
       payload: { foo: 1 },
     })
     expect(response.statusCode).toBe(400)
-    expect((response.json() as ErrorBody).error.code).toBe('BAD_REQUEST')
+    const body = response.json() as ErrorBody
+    expect(body.error.code).toBe('BAD_REQUEST')
+    expect(body.error.details?.some((issue) => issue.path === 'foo')).toBe(true)
+    expect(body.error.details?.every((issue) => issue.path !== '')).toBe(true)
+  })
+
+  it('PUT/PATCH позиции принимают полный объект позиции из GET (с id)', async () => {
+    const order = (await getOrder()).order
+    const first = order.items.find((item) => item.id === 1)!
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933/items/1',
+      headers: { authorization: AUTH },
+      payload: first,
+    })
+    expect(put.statusCode).toBe(200)
+
+    const tenth = order.items.find((item) => item.id === 10)!
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: '/api/orders/853933/items/10',
+      headers: { authorization: AUTH },
+      payload: {
+        ...tenth,
+        status: 'matched',
+        supplierName: 'Тройник ПВХ для наружной канализации DN160/110, 45°',
+        supplierSku: 'DEMO-010',
+        unitPriceKopecks: 124500,
+        shippingEta: '5-7 рабочих дней после оплаты',
+      },
+    })
+    expect(patch.statusCode).toBe(200)
+    const patched = patch.json() as OrderResponse
+    expect(patched.status.effectiveScenario).toBe('offer_ready')
+    expect(patched.summary.totalKopecks).toBe(13676600)
   })
 
   it('422: на этапе «Заявка получена» нельзя оставить позицию в статусе proposed', async () => {
@@ -836,6 +876,10 @@ describe('Сохранность данных хранилища', () => {
   it('битый order.json сохраняет в резервную копию и поднимает заявку из демо-данных', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'order-cabinet-recovery-'))
     await writeFile(join(dir, 'order.json'), '{ broken json')
+    await writeFile(
+      join(dir, 'history.json'),
+      JSON.stringify([{ version: 5, at: '2026-01-01T00:00:00.000Z', source: 'form', action: 'Старая запись', changed: [] }]),
+    )
     const isolated = await openIsolated(dir)
     try {
       const response = await isolated.inject({ method: 'GET', url: '/api/orders/853933' })
@@ -845,6 +889,8 @@ describe('Сохранность данных хранилища', () => {
       expect(body.meta.version).toBe(1)
       const files = await readdir(dir)
       expect(files.some((name) => name.startsWith('order.json.corrupt-'))).toBe(true)
+      // Старый журнал не затирается молча: рядом остаётся его резервная копия
+      expect(files.some((name) => name.startsWith('history.json.corrupt-'))).toBe(true)
     } finally {
       await isolated.close()
       await rm(dir, { recursive: true, force: true })

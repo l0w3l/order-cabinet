@@ -215,10 +215,12 @@ export class OrderStore {
       return new OrderStore(dataDir, seedFactory, maxHistory, persisted, history)
     }
 
-    if (historyRead.exists && historyRead.value === null) {
+    if (historyRead.exists) {
       await quarantineFile(
         historyFile,
-        `history.json повреждён (${historyRead.error ?? 'неизвестная ошибка'}). Журнал пересоздан.`,
+        historyRead.value === null
+          ? `history.json повреждён (${historyRead.error ?? 'неизвестная ошибка'}). Журнал пересоздан.`
+          : 'order.json пересоздан из демо-данных — прежний журнал сохранён отдельной резервной копией.',
       )
     }
 

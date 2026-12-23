@@ -178,6 +178,7 @@ interface CopyContext {
   totalKopecks: number
   proposedKopecks: number
   futureTotalKopecks: number
+  pendingUnproposedCount: number
   invoiceNumber: string | null
 }
 
@@ -198,11 +199,15 @@ function buildAction(scenarioId: ScenarioId, ctx: CopyContext): ScenarioAction {
   const base = SCENARIOS[scenarioId].content.action
 
   if (scenarioId === 'clarification' && ctx.proposedItems.length > 0) {
-    const text =
+    const tail =
+      ctx.pendingUnproposedCount > 0
+        ? `Ещё ${ctx.pendingUnproposedCount} ${pluralRu(ctx.pendingUnproposedCount, ['позиция ждёт', 'позиции ждут', 'позиций ждут'])} подбора — итог может измениться.`
+        : ''
+    const raw =
       ctx.proposedItems.length === 1
-        ? `По позиции ${ctx.proposedItems[0]!.id} ${proposedItemsText(ctx.proposedItems)}. Подтвердите вариант — и он войдёт в счёт: итог составит ${formatRub(ctx.futureTotalKopecks)}.`
-        : `По ${positions(ctx.proposedItems.length)} найден вариант на ${formatRub(ctx.proposedKopecks)}: ${proposedItemsText(ctx.proposedItems)}. Подтвердите варианты — и они войдут в счёт: итог составит ${formatRub(ctx.futureTotalKopecks)}.`
-    return { ...base, text: text.charAt(0).toUpperCase() + text.slice(1) }
+        ? `По позиции ${ctx.proposedItems[0]!.id} ${proposedItemsText(ctx.proposedItems)}. Подтвердите вариант — и он войдёт в счёт: итог${tail ? ' по подтверждённым позициям' : ''} составит ${formatRub(ctx.futureTotalKopecks)}.${tail ? ` ${tail}` : ''}`
+        : `По позициям ${ctx.proposedItems.map((item) => item.id).join(', ')} найден вариант на ${formatRub(ctx.proposedKopecks)}: ${proposedItemsText(ctx.proposedItems)}. Подтвердите варианты — и они войдут в счёт: итог${tail ? ' по подтверждённым позициям' : ''} составит ${formatRub(ctx.futureTotalKopecks)}.${tail ? ` ${tail}` : ''}`
+    return { ...base, text: raw.charAt(0).toUpperCase() + raw.slice(1) }
   }
 
   if (scenarioId === 'offer_ready') {
@@ -228,7 +233,19 @@ function buildTotalNote(scenarioId: ScenarioId, ctx: CopyContext): string {
 
     case 'clarification': {
       if (ctx.proposedItems.length === 0) return SCENARIOS.clarification.content.totalNote
-      return `В расчёт вошли ${ctx.matchedCount} из ${ctx.totalCount} ${pluralRu(ctx.totalCount, ['позиции', 'позиций', 'позиций'])}. По ${ctx.proposedItems.length === 1 ? `позиции ${ctx.proposedItems[0]!.id}` : `${positions(ctx.proposedItems.length)}`} найдено предложение на ${formatRub(ctx.proposedKopecks)}, но оно войдёт в итог только после вашего подтверждения. После подтверждения итог составит ${formatRub(ctx.futureTotalKopecks)}, а счёт станет окончательным.`
+      const prefix =
+        ctx.matchedCount > 0
+          ? `В расчёт вошли ${ctx.matchedCount} из ${ctx.totalCount} ${pluralRu(ctx.totalCount, ['позиции', 'позиций', 'позиций'])}.`
+          : 'Пока ни одна позиция не входит в итог.'
+      const where =
+        ctx.proposedItems.length === 1
+          ? `По позиции ${ctx.proposedItems[0]!.id}`
+          : `По позициям ${ctx.proposedItems.map((item) => item.id).join(', ')}`
+      const ending =
+        ctx.pendingUnproposedCount > 0
+          ? `После подтверждения итог по подтверждённым позициям составит ${formatRub(ctx.futureTotalKopecks)}, а ещё ${ctx.pendingUnproposedCount} ${pluralRu(ctx.pendingUnproposedCount, ['позиция ждёт', 'позиции ждут', 'позиций ждут'])} подбора.`
+          : `После подтверждения итог составит ${formatRub(ctx.futureTotalKopecks)}, а счёт станет окончательным.`
+      return `${prefix} ${where} найдено предложение на ${formatRub(ctx.proposedKopecks)}, но оно войдёт в итог только после вашего подтверждения. ${ending}`
     }
 
     default:
@@ -243,10 +260,13 @@ function buildStatusLead(scenarioId: ScenarioId, ctx: CopyContext): string {
     const proposedPart =
       ctx.proposedItems.length === 1
         ? `по позиции ${ctx.proposedItems[0]!.id} уже есть найденный вариант — он показан в списке ниже.`
-        : `по ${positions(ctx.proposedItems.length)} уже есть найденные варианты — они показаны в списке ниже.`
+        : `по позициям ${ctx.proposedItems.map((item) => item.id).join(', ')} уже есть найденные варианты — они показаны в списке ниже.`
+    const proposedSentence = matchedPart
+      ? proposedPart
+      : proposedPart.charAt(0).toUpperCase() + proposedPart.slice(1)
     const need =
       ctx.proposedItems.length === 1 ? 'по одной позиции' : 'по нескольким позициям'
-    return `Подбор почти завершён, но ${need} менеджеру нужен ваш ответ. ${matchedPart}${proposedPart}`
+    return `Подбор почти завершён, но ${need} менеджеру нужен ваш ответ. ${matchedPart}${proposedSentence}`
   }
 
   if (scenarioId === 'offer_ready') {
@@ -328,6 +348,7 @@ export function buildOrderViewFromApi(baseOrder: BaseOrder, response: ApiOrderRe
     totalKopecks,
     proposedKopecks,
     futureTotalKopecks: totalKopecks + proposedKopecks,
+    pendingUnproposedCount: pendingItems.length - proposedItems.length,
     invoiceNumber: response.invoice.number,
   }
 
@@ -359,7 +380,12 @@ export function buildOrderViewFromApi(baseOrder: BaseOrder, response: ApiOrderRe
     pendingCount,
     totalKopecks: matchedCount > 0 ? totalKopecks : null,
     proposedExtraKopecks: proposedKopecks,
-    potentialTotalKopecks: matchedCount > 0 ? totalKopecks + proposedKopecks : null,
+    potentialTotalKopecks:
+      proposedKopecks > 0
+        ? totalKopecks + proposedKopecks
+        : matchedCount > 0
+          ? totalKopecks
+          : null,
     totalFinal,
     totalTitle: definition.content.totalTitle,
     totalBadge: definition.content.totalBadge,

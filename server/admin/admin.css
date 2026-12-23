@@ -1148,8 +1148,33 @@ a {
     flex: 1 1 auto;
   }
 
+  /* На телефоне закреплённая сводка — компактная строка с горизонтальной прокруткой:
+     сначала итог, затем остальные показатели; версия есть в топбаре. */
+  .summary-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 10px 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .summary-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stat {
+    flex: none;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  .stat.is-total {
+    order: -1;
+  }
+
   .summary-note {
-    margin-left: 0;
+    display: none;
   }
 
   .history-item {

@@ -22,8 +22,55 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     padding-block: 10px;
+  }
+
+  .actionButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 1 auto;
+    min-height: 46px;
+    padding: 0 14px;
+    color: #fff;
+    background: var(--forest-700);
+    border: 1px solid var(--forest-700);
+    border-radius: 12px;
+    font-size: 0.84rem;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 6px 14px rgba(18, 58, 44, 0.2);
+    transition:
+      background-color 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .actionButton:hover {
+    background: var(--forest-800);
+    transform: translateY(-1px);
+  }
+
+  .actionButton:active {
+    transform: translateY(0);
+  }
+
+  .totalCompact .totalLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .totalCompact .totalValue {
+    font-size: 1.02rem;
   }
 
   .total {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CreditCard, MessageCircle } from 'lucide-react'
 import { cx } from './lib/cx'
 import styles from './App.module.css'
@@ -94,6 +94,25 @@ export default function App() {
 
   const standLinks = useMemo(() => getStandLinks(view.orderNumber), [view.orderNumber])
   const liveUpdatedAt = liveOrder ? formatUpdatedAt(liveOrder.meta.updatedAt) : null
+
+  // Заметное подтверждение, когда живая заявка обновилась из CRM/API (например, после опроса).
+  const liveVersionRef = useRef<number | null>(null)
+  const liveTotalRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!isLiveMode || !liveOrder) return
+    const version = liveOrder.meta.version
+    const total = liveOrder.summary.totalKopecks
+    const previousVersion = liveVersionRef.current
+    const previousTotal = liveTotalRef.current
+    liveVersionRef.current = version
+    liveTotalRef.current = total
+    if (previousVersion === null || previousVersion === version) return
+    const totalPart =
+      previousTotal !== null && previousTotal !== total
+        ? ` · итог ${formatRub(previousTotal)} → ${formatRub(total)}`
+        : ''
+    setToast(`Заявка обновлена из CRM · версия ${version}${totalPart}.`)
+  }, [isLiveMode, liveOrder])
 
   const scrollToTop = useCallback(() => {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
@@ -198,7 +217,7 @@ export default function App() {
                 </span>
               )}
               {isLiveMode && liveUpdatedAt && (
-                <span className={styles.updatedAt} data-testid="live-updated">
+                <span className={styles.updatedAt} data-testid="live-updated" aria-live="polite">
                   обновлено {liveUpdatedAt}
                 </span>
               )}
@@ -221,7 +240,7 @@ export default function App() {
           <StatusHero view={view} onAction={handleAction} />
           <SummarySection view={view} onPay={openPayDialog} />
           <ItemsSection view={view} />
-          <PayerSection payer={view.payer} invoice={view.invoice} />
+          <PayerSection payer={view.payer} invoice={view.invoice} onNotify={setToast} />
         </div>
       </main>
 
@@ -230,7 +249,7 @@ export default function App() {
         onOpenScenarios={openScenarios}
         standLinks={standLinks}
       />
-      {!demoOpen && <MobileActionBar view={view} />}
+      {!demoOpen && <MobileActionBar view={view} onAction={handleAction} />}
       <DemoPlayer
         key={`${demoOpen ? 'demo-open' : 'demo-closed'}-${demoRun}`}
         open={demoOpen}
@@ -247,6 +266,7 @@ export default function App() {
         current={scenarioId}
         onSelect={selectScenario}
         onClose={closeDialog}
+        onNotify={setToast}
       />
 
       <InfoDialog

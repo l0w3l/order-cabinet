@@ -10,6 +10,8 @@ interface DownloadLinkProps {
   invoice: InvoiceView
   variant?: Variant
   block?: boolean
+  /** Компактная иконка без видимой подписи (доступное имя остаётся). */
+  compact?: boolean
   className?: string
 }
 
@@ -17,7 +19,13 @@ interface DownloadLinkProps {
  * Настоящая ссылка на PDF с атрибутом download: работает без JavaScript
  * и скачивает файл, а не открывает его во вьюере (в поддерживающих браузерах).
  */
-export function DownloadLink({ invoice, variant = 'primary', block = false, className }: DownloadLinkProps) {
+export function DownloadLink({
+  invoice,
+  variant = 'primary',
+  block = false,
+  compact = false,
+  className,
+}: DownloadLinkProps) {
   if (!invoice.available || !invoice.url || !invoice.fileName) {
     return null
   }
@@ -27,9 +35,16 @@ export function DownloadLink({ invoice, variant = 'primary', block = false, clas
       href={publicAssetUrl(invoice.url)}
       download={invoice.fileName}
       type="application/pdf"
-      className={cx(styles.link, styles[variant], block && styles.block, className)}
+      className={cx(
+        styles.link,
+        styles[variant],
+        block && styles.block,
+        compact && styles.compact,
+        className,
+      )}
       data-download-invoice
       data-invoice-file={invoice.fileName}
+      aria-label={compact ? 'Скачать счёт' : undefined}
       onClick={() => {
         window.dispatchEvent(
           new CustomEvent('invoice:download', { detail: { fileName: invoice.fileName } }),
@@ -37,7 +52,7 @@ export function DownloadLink({ invoice, variant = 'primary', block = false, clas
       }}
     >
       <Download size={18} aria-hidden="true" />
-      <span>Скачать счёт</span>
+      {compact ? <span className="srOnly">Скачать счёт</span> : <span>Скачать счёт</span>}
     </a>
   )
 }

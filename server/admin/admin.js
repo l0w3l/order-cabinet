@@ -307,8 +307,32 @@ function renderAll() {
   updateDirty()
 }
 
+function captureTopbarFocus() {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !$('#topbar')?.contains(active)) return null
+  return active.id || null
+}
+
+function focusTopbarHeading() {
+  const heading = $('#topbar h1')
+  if (!(heading instanceof HTMLElement)) return
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+  heading.focus({ preventScroll: true })
+}
+
+function restoreTopbarFocus(id) {
+  if (!id) return
+  const element = document.getElementById(id)
+  if (element instanceof HTMLButtonElement && !element.disabled) {
+    element.focus({ preventScroll: true })
+    return
+  }
+  if (id === 'save-btn' || id === 'discard-btn') focusTopbarHeading()
+}
+
 function renderTopbar() {
   if (!state.draft || !state.server) return
+  const focusId = captureTopbarFocus()
   const order = state.draft
   const info = stageInfo(order.stage)
   const payTone =
@@ -320,7 +344,7 @@ function renderTopbar() {
   $('#topbar').innerHTML = `
     <div>
       <p class="eyebrow">Заявка · карточка менеджера</p>
-      <h1>
+      <h1 tabindex="-1">
         <span class="topbar-title-text">Заявка № ${esc(order.number)}</span>
         <span class="pill pill-stage" data-testid="topbar-stage">${esc(info.label)}</span>
         <span class="pill pill-${payTone}" data-testid="topbar-payment">${esc(PAYMENT_LABELS[order.paymentState] ?? order.paymentState)}</span>
@@ -338,6 +362,7 @@ function renderTopbar() {
       <button class="btn btn-primary" type="button" id="save-btn" data-testid="save-button" ${state.busy || !currentDirty() ? 'disabled' : ''}>${state.busy ? 'Сохраняю…' : 'Сохранить изменения'}</button>
     </div>
   `
+  restoreTopbarFocus(focusId)
 }
 
 function currentDirty() {
@@ -748,6 +773,7 @@ async function runSave(request, successMessage) {
   state.busy = true
   state.errors = []
   state.conflict = false
+  let succeeded = false
   renderErrors()
   renderTopbar()
   try {
@@ -756,12 +782,14 @@ async function runSave(request, successMessage) {
     await refreshHistory()
     renderAll()
     showToast(`${successMessage} · версия ${response.meta.version}`)
+    succeeded = true
   } catch (error) {
     handleSaveError(error)
   } finally {
     state.busy = false
     renderTopbar()
     updateDirty()
+    if (succeeded) focusTopbarHeading()
   }
 }
 
@@ -797,6 +825,7 @@ function discardDraft() {
   if (editor) editor.value = state.jsonText
   renderAll()
   showToast('Несохранённые изменения отменены')
+  focusTopbarHeading()
 }
 
 async function reloadServerState() {
@@ -807,6 +836,7 @@ async function reloadServerState() {
     await refreshHistory()
     renderAll()
     showToast(`Загружена актуальная версия заявки · версия ${order.meta.version}`)
+    focusTopbarHeading()
   } catch (error) {
     handleSaveError(error)
   }
@@ -869,6 +899,7 @@ async function resetOrder() {
   if (!confirmed) return
   state.busy = true
   state.errors = []
+  let succeeded = false
   renderErrors()
   renderTopbar()
   try {
@@ -877,12 +908,14 @@ async function resetOrder() {
     await refreshHistory()
     renderAll()
     showToast(`Заявка сброшена к демо-данным · версия ${response.meta.version}`)
+    succeeded = true
   } catch (error) {
     handleSaveError(error)
   } finally {
     state.busy = false
     renderTopbar()
     updateDirty()
+    if (succeeded) focusTopbarHeading()
   }
 }
 

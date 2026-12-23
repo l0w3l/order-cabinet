@@ -143,4 +143,5 @@
   .progressRemaining { font-size: .78rem; }
 }
 
+@media (max-width: 860px) { .bannerActions { padding-left: 0; } }
 @media (max-width: 560px) { .bannerRequired { grid-template-columns: 1fr; gap: 8px; padding: 14px; } .bannerIcon { display: none; } .bannerActions { grid-column: 1; flex-direction: row; flex-wrap: wrap; align-items: center; padding-left: 0; } .actionPrimary, .actionSecondary, .bannerActions :global(a) { width: auto; flex: 1 1 auto; min-height: 44px; padding: 0 14px; font-size: .86rem; } }
