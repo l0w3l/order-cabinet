@@ -26,7 +26,10 @@ async function createApp(): Promise<FastifyInstance> {
   const dataDir = join(workDir, 'data')
   await mkdir(distDir, { recursive: true })
   await mkdir(adminDir, { recursive: true })
-  await writeFile(join(distDir, 'index.html'), '<!doctype html><title>buyer</title><h1>buyer cabinet</h1>')
+  await writeFile(
+    join(distDir, 'index.html'),
+    '<!doctype html><html><head><title>buyer</title></head><body><h1>buyer cabinet</h1></body></html>',
+  )
   await writeFile(join(adminDir, 'index.html'), '<!doctype html><title>crm</title><h1>admin crm</h1>')
 
   return buildApp({
@@ -158,6 +161,10 @@ describe('Система и публичное чтение', () => {
     const buyer = await app.inject({ method: 'GET', url: '/' })
     expect(buyer.statusCode).toBe(200)
     expect(buyer.body).toContain('buyer cabinet')
+    expect(buyer.body).toContain("window.__ORDER_API_BASE__='api';")
+    expect(buyer.headers['cache-control']).toBe('no-store')
+    expect(buyer.headers['content-security-policy']).toContain("default-src 'self'")
+    expect(buyer.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'/)
   })
 })
 

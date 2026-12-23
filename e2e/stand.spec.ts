@@ -197,6 +197,39 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
     await buyerContext.close()
   })
 
+  test('отмена несохранённых правок и конфликт версий в CRM', async ({ page, request }) => {
+    await openAdmin(page)
+
+    // Отмена черновика возвращает данные сервера
+    await page.getByTestId('payer-name').fill('ООО «Черновик»')
+    await expect(page.locator('#dirty-flag')).toBeVisible()
+    await page.getByTestId('discard-button').click()
+    await expect(page.getByTestId('payer-name')).toHaveValue('ООО Учебный покупатель')
+    await expect(page.locator('#dirty-flag')).toBeHidden()
+    await expect(page.locator('#toast')).toContainText('Несохранённые изменения отменены')
+
+    // Пока CRM редактирует форму, заявку меняют снаружи (другая вкладка/API)
+    await page.getByTestId('payer-name').fill('ООО «Черновик»')
+    const external = await request.patch(`${BASE}/api/orders/853933`, {
+      headers: { Authorization: AUTH_HEADER },
+      data: { payer: { name: 'ООО «Сервер»' } },
+    })
+    expect(external.status()).toBe(200)
+
+    await page.getByTestId('save-button').click()
+    const errorPanel = page.locator('#error-panel')
+    await expect(errorPanel).toContainText('уже изменена')
+    await expect(errorPanel).toContainText('Актуальная версия')
+    await expect(page.getByTestId('reload-server')).toBeVisible()
+    // Черновик не перезаписан чужой версией
+    await expect(page.getByTestId('payer-name')).toHaveValue('ООО «Черновик»')
+
+    await page.getByTestId('reload-server').click()
+    await expect(page.getByTestId('payer-name')).toHaveValue('ООО «Сервер»')
+    await expect(page.locator('#toast')).toContainText('Загружена актуальная версия')
+    await expect(page.locator('#dirty-flag')).toBeHidden()
+  })
+
   test('JSON-редактор: валидация сервера, применение и переключение на форму', async ({ page, browser }) => {
     await openAdmin(page)
     await page.getByRole('tab', { name: 'JSON' }).click()

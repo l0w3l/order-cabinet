@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -512,6 +512,26 @@ describe('Режим стенда: заявка из API', () => {
     await waitFor(() => expect(document.getElementById('top')).toHaveAttribute('data-live', 'true'))
     expect(screen.queryByTestId('api-notice')).not.toBeInTheDocument()
     expect(screen.getByTestId('payer-name')).toHaveTextContent('ООО «Ромашка»')
+  })
+
+  it('в live-режиме периодически обновляет заявку, пока вкладка открыта', async () => {
+    vi.useFakeTimers()
+    try {
+      const live = liveFixture()
+      const fetchSpy = mockApi(live)
+      openAt()
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('в live-режиме диалог оплаты не уводит в демо-сценарий, а подсказывает API', async () => {

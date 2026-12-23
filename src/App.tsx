@@ -284,12 +284,20 @@ export default function App() {
         {isLiveMode ? (
           <>
             <p>
-              На демонстрационном стенде оплату отмечает менеджер в CRM — после этого заявка
-              перейдёт в «Собираем заказ», а кабинет обновится автоматически.
+              На демонстрационном стенде оплату отмечает менеджер в{' '}
+              <a href="admin/" target="_blank" rel="noreferrer">
+                CRM
+              </a>{' '}
+              — после этого заявка перейдёт в «Собираем заказ», а кабинет обновится автоматически.
             </p>
             <p>
-              Технически для этого достаточно запроса PATCH /api/orders/{view.orderNumber} с телом{' '}
-              {'{ "stage": "assembling", "paymentState": "paid" }'}.
+              Технически для этого достаточно запроса{' '}
+              <code>PATCH /api/orders/{view.orderNumber}</code> с телом{' '}
+              {'{ "stage": "assembling", "paymentState": "paid" }'} — подробнее в{' '}
+              <a href="docs" target="_blank" rel="noreferrer">
+                Swagger
+              </a>
+              .
             </p>
           </>
         ) : (

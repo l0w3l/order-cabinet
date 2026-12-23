@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import fastifyStatic from '@fastify/static'
@@ -25,6 +25,21 @@ import {
 import { OrderStore, type ChangeSource } from './store'
 
 export const API_VERSION = '1.0.0'
+
+// Инлайн-скрипт с адресом API стенда: его хэш разрешён в CSP страницы кабинета.
+const API_BASE_SCRIPT = "window.__ORDER_API_BASE__='api';"
+const API_BASE_SCRIPT_HASH = createHash('sha256').update(API_BASE_SCRIPT).digest('base64')
+const BUYER_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'sha256-${API_BASE_SCRIPT_HASH}'`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ')
 export const DEFAULT_ADMIN_USER = 'admin'
 export const DEFAULT_ADMIN_PASSWORD = 'demo-crm-853933'
 
@@ -601,10 +616,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   if (indexSource !== null) {
     const injected = indexSource.replace(
       '</head>',
-      '<script>window.__ORDER_API_BASE__=\'api\';</script></head>',
+      `<script>${API_BASE_SCRIPT}</script></head>`,
     )
     app.get('/', { schema: { hide: true } }, async (_request, reply) => {
       reply.header('Cache-Control', 'no-store')
+      reply.header('Content-Security-Policy', BUYER_CSP)
       return reply.type('text/html; charset=utf-8').send(injected)
     })
   }

@@ -85,6 +85,7 @@ const state = {
   jsonDirty: false,
   busy: false,
   errors: [],
+  conflict: false,
 }
 
 /* ------------------------------- Утилиты --------------------------------- */
@@ -332,6 +333,7 @@ function renderTopbar() {
     </div>
     <div class="topbar-actions">
       <a class="btn btn-ghost" href="/" target="_blank" rel="noopener" data-testid="open-buyer">Открыть кабинет ↗</a>
+      <button class="btn btn-ghost" type="button" id="discard-btn" data-testid="discard-button" ${state.busy || !currentDirty() ? 'disabled' : ''}>Отменить правки</button>
       <button class="btn btn-ghost btn-danger-ghost" type="button" id="reset-btn" data-testid="reset-button" ${state.busy ? 'disabled' : ''}>Сбросить к демо</button>
       <button class="btn btn-primary" type="button" id="save-btn" data-testid="save-button" ${state.busy || !currentDirty() ? 'disabled' : ''}>${state.busy ? 'Сохраняю…' : 'Сохранить изменения'}</button>
     </div>
@@ -348,6 +350,8 @@ function updateDirty() {
   flag.hidden = !dirty
   const saveBtn = $('#save-btn')
   if (saveBtn) saveBtn.disabled = state.busy || !dirty
+  const discardBtn = $('#discard-btn')
+  if (discardBtn) discardBtn.disabled = state.busy || !dirty
 }
 
 /* -------------------------------- Форма ---------------------------------- */
@@ -670,6 +674,11 @@ function renderErrors() {
           )
           .join('')}
       </ul>
+      ${
+        state.conflict
+          ? '<div style="margin-top:8px"><button class="btn btn-tiny btn-ghost" type="button" id="reload-server" data-testid="reload-server">Загрузить актуальную версию</button></div>'
+          : ''
+      }
     `
   }
   applyInvalidMarks()
@@ -709,18 +718,24 @@ function applyServerState(response) {
   state.jsonText = pretty(response.order)
   state.jsonDirty = false
   state.errors = []
+  state.conflict = false
   const editor = $('#json-editor')
   if (editor) editor.value = state.jsonText
 }
 
 function handleSaveError(error) {
+  state.conflict = error.code === 'VERSION_CONFLICT'
   const details = Array.isArray(error.details) && error.details.length ? error.details : null
-  state.errors = details ?? [
-    {
-      path: '',
-      message: `${error.message}${error.status === 401 ? '. Проверьте логин и пароль администратора.' : ''}`,
-    },
-  ]
+  if (state.conflict) {
+    state.errors = [{ path: '', message: error.message }, ...(details ?? [])]
+  } else {
+    state.errors = details ?? [
+      {
+        path: '',
+        message: `${error.message}${error.status === 401 ? '. Проверьте логин и пароль администратора.' : ''}`,
+      },
+    ]
+  }
   renderErrors()
   const panel = $('#error-panel')
   panel.focus({ preventScroll: true })
@@ -732,6 +747,7 @@ async function runSave(request, successMessage) {
   if (state.busy) return
   state.busy = true
   state.errors = []
+  state.conflict = false
   renderErrors()
   renderTopbar()
   try {
@@ -768,6 +784,32 @@ function saveFromForm() {
       }),
     'Сохранено из формы',
   )
+}
+
+function discardDraft() {
+  if (state.busy || !state.server || !currentDirty()) return
+  state.draft = clone(state.server.order)
+  state.jsonText = pretty(state.server.order)
+  state.jsonDirty = false
+  state.errors = []
+  state.conflict = false
+  const editor = $('#json-editor')
+  if (editor) editor.value = state.jsonText
+  renderAll()
+  showToast('Несохранённые изменения отменены')
+}
+
+async function reloadServerState() {
+  if (state.busy) return
+  try {
+    const order = await api(`/orders/${ORDER_NUMBER}`)
+    applyServerState(order)
+    await refreshHistory()
+    renderAll()
+    showToast(`Загружена актуальная версия заявки · версия ${order.meta.version}`)
+  } catch (error) {
+    handleSaveError(error)
+  }
 }
 
 function applyJson() {
@@ -943,6 +985,14 @@ document.addEventListener('click', (event) => {
 
   if (target.closest('#save-btn')) {
     saveFromForm()
+    return
+  }
+  if (target.closest('#discard-btn')) {
+    discardDraft()
+    return
+  }
+  if (target.closest('#reload-server')) {
+    reloadServerState()
     return
   }
   if (target.closest('#reset-btn')) {

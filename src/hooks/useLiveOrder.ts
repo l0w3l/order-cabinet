@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ApiOrderResponse } from '../domain/liveOrder'
 
 const ORDER_NUMBER = '853933'
+/** Пока вкладка открыта, раз в 10 секунд проверяем изменения из CRM/API. */
+export const LIVE_POLL_INTERVAL_MS = 10_000
 
 /** Базовый адрес API, который подставляет сервер стенда; на статике — null. */
 export function getApiBase(): string | null {
@@ -53,8 +55,8 @@ export interface LiveOrderState {
  *
  * Сервер стенда подставляет window.__ORDER_API_BASE__ в index.html. На статическом
  * хостинге (GitHub Pages) флага нет — запрос к API не делается вовсе, и кабинет
- * работает на встроенных демо-данных. При возврате на вкладку данные перезапрашиваются,
- * чтобы правки из CRM были видны без перезагрузки. Устаревшие ответы отбрасываются
+ * работает на встроенных демо-данных. При возврате на вкладку и раз в 10 секунд данные
+ * перезапрашиваются, чтобы правки из CRM были видны без перезагрузки. Устаревшие ответы отбрасываются
  * (AbortController + счётчик запросов), а ошибка сети показывается, а не скрывается.
  */
 export function useLiveOrder(enabled: boolean): LiveOrderState {
@@ -113,10 +115,14 @@ export function useLiveOrder(enabled: boolean): LiveOrderState {
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load()
+    }, LIVE_POLL_INTERVAL_MS)
 
     return () => {
       cancelled = true
       controller?.abort()
+      window.clearInterval(pollTimer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
     }
