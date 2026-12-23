@@ -15,18 +15,17 @@ export function Footer({ reserveBarSpace, onOpenScenarios }: FooterProps) {
           <BrandMark size={34} />
           <div>
             <p className={styles.brandName}>Снабком</p>
-            <p className={styles.brandCaption}>Кабинет покупателя · учебный прототип</p>
+            <p className={styles.brandCaption}>Кабинет покупателя</p>
           </div>
         </div>
 
         <p className={styles.disclaimer}>
-          Учебный прототип. Все реквизиты, товары, цены и документы вымышлены и не предназначены
-          для реальных платежей.
+           Учебные данные и документы · не для реальных платежей
         </p>
 
         <div className={styles.links}>
           <button type="button" className={styles.linkButton} onClick={onOpenScenarios}>
-            Сценарии демо
+             Сценарии
           </button>
           <a href="#top" className={styles.linkButton}>
             Наверх ↑

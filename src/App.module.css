@@ -6,7 +6,8 @@
 
 .main {
   flex: 1;
-  padding-top: clamp(20px, 3vw, 34px);
+  padding-top: 0;
+  background: linear-gradient(180deg, #061712 0, #061712 670px, var(--bg) 820px, var(--bg) 100%);
 }
 
 .main:focus {
@@ -18,23 +19,47 @@
   flex-direction: column;
 }
 
+/* Пока открыт нижний док демо-тура, оставляем место, чтобы он не прятал конец страницы */
+.stackDemoOpen {
+  padding-bottom: 132px;
+}
+
+@media (max-width: 860px) {
+  .stackDemoOpen {
+    padding-bottom: 96px;
+  }
+}
+
 .pageHead {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: clamp(16px, 2vw, 22px);
+  padding-top: clamp(30px, 5vw, 58px);
+  margin-bottom: clamp(18px, 2.2vw, 28px);
 }
 
 .h1 {
-  font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
   font-weight: 750;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  color: var(--ink);
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  color: #fff;
 }
 
 .pageMeta {
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.58);
+}
+
+@media (max-width: 760px) {
+  .main {
+    background: linear-gradient(180deg, #061712 0, #061712 830px, var(--bg) 980px, var(--bg) 100%);
+  }
+
+  .pageHead {
+    padding-top: 28px;
+    margin-bottom: 16px;
+  }
 }

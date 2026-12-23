@@ -321,6 +321,17 @@ export const SCENARIO_ORDER: readonly ScenarioId[] = [
   'clarification',
 ]
 
+/** Порядок автоматического тура: сначала показываем уточнение, затем его результат. */
+export const DEMO_TOUR_ORDER: readonly ScenarioId[] = [
+  'received',
+  'matching',
+  'clarification',
+  'offer_ready',
+  'paid',
+  'shipped',
+  'delivered',
+]
+
 /** Следующий сценарий после действия покупателя (демо-переход). */
 export const SCENARIO_AFTER_ACTION: Partial<Record<ActionKind, ScenarioId>> = {
   confirm_clarification: 'offer_ready',

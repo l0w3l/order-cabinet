@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/golos-text'
+import '@fontsource-variable/unbounded'
 import './styles/tokens.css'
 import './styles/base.css'
 import App from './App'

@@ -4,9 +4,11 @@
   --font-sans:
     'Golos Text Variable', 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, Arial,
     sans-serif;
+  --font-display:
+    'Unbounded Variable', 'Unbounded', 'Golos Text Variable', system-ui, sans-serif;
 
   /* Поверхности и фон */
-  --bg: #f3f1ea;
+  --bg: #f3f1e9;
   --surface: #ffffff;
   --surface-soft: #faf9f5;
   --surface-warm: #f6f2e9;
@@ -23,15 +25,15 @@
   --line-strong: #d2cdbf;
 
   /* Тёмно-зелёная гамма (герой, футер, акценты) */
-  --forest-950: #0a241b;
-  --forest-900: #0e2e24;
-  --forest-800: #123a2c;
+  --forest-950: #061712;
+  --forest-900: #0a211a;
+  --forest-800: #0c2b22;
   --forest-700: #155e46;
   --forest-600: #1a7356;
   --forest-100: #dff0e8;
   --forest-50: #eff7f3;
-  --mint: #8fe0bd;
-  --mint-bright: #a9ecd0;
+  --mint: #9bf0c4;
+  --mint-bright: #d8f36b;
 
   /* Янтарная гамма (ожидание, требуется действие) */
   --amber-800: #6f3c08;

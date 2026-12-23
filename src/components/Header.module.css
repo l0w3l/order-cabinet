@@ -2,8 +2,9 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(243, 241, 234, 0.88);
-  border-bottom: 1px solid rgba(210, 205, 191, 0.55);
+  color: #fff;
+  background: rgba(6, 23, 18, 0.82);
+  border-bottom: 1px solid rgba(155, 240, 196, 0.14);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
   backdrop-filter: blur(14px) saturate(1.15);
 }
@@ -44,9 +45,9 @@
   min-height: 44px;
   max-width: 100%;
   padding: 8px 14px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  color: #f7fff8;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(155, 240, 196, 0.35);
   border-radius: 999px;
   box-shadow: var(--shadow-xs);
   font-size: 0.9rem;
@@ -58,12 +59,19 @@
 }
 
 .scenarioButton:hover {
-  border-color: var(--forest-600);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--mint);
+  background: rgba(155, 240, 196, 0.13);
 }
 
-.scenarioIcon {
-  color: var(--forest-700);
+.playIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--forest-950);
+  background: var(--mint);
+  border-radius: 50%;
 }
 
 .labelShort {
@@ -76,13 +84,13 @@
 
 .current {
   overflow: hidden;
-  color: var(--forest-700);
+  color: var(--mint);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .chevron {
-  color: var(--muted);
+  color: var(--mint);
 }
 
 @media (max-width: 900px) {
@@ -112,7 +120,6 @@
     padding: 8px 12px;
   }
 
-  .scenarioIcon,
   .current {
     display: none;
   }

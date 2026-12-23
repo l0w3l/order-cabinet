@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
@@ -66,11 +66,30 @@ describe('Кабинет покупателя: базовый сценарий',
 })
 
 describe('Переключение сценариев', () => {
+  it('демо-тур запускается из шапки и позволяет выбрать шаг вручную', async () => {
+    const user = userEvent.setup()
+    openAt()
+
+    await user.click(screen.getByTestId('open-scenarios'))
+    expect(screen.getByTestId('demo-player')).toHaveTextContent('Заявка получена')
+    expect(screen.getByTestId('demo-play')).toHaveAccessibleName('Пауза демо-тура')
+
+    await user.click(screen.getByRole('button', { name: 'Шаг 7: Заказ доставлен' }))
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Заказ доставлен')
+    expect(window.location.search).toBe('?scenario=delivered')
+
+    await user.click(screen.getByTestId('demo-play'))
+    expect(screen.getByTestId('demo-play')).toHaveAccessibleName('Запустить демо-тур')
+    await user.click(screen.getByTestId('demo-play'))
+    expect(screen.getByTestId('demo-play')).toHaveAccessibleName('Пауза демо-тура')
+  })
+
   it('через диалог включает «Ждём вашего решения»: 10 позиций, 136 766 ₽, ожидает оплаты', async () => {
     const user = userEvent.setup()
     openAt()
 
     await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
     const dialog = screen.getByTestId('scenario-dialog')
     expect(dialog).toHaveAttribute('open')
 
@@ -101,17 +120,27 @@ describe('Переключение сценариев', () => {
     expect(downloadLinks()[0]?.getAttribute('href')).toContain('invoices/invoice-demo-853933-paid.pdf')
   })
 
+  it('меняет подпись eyebrow для полученной и доставленной заявки', () => {
+    openAt('?scenario=received')
+    expect(screen.getByTestId('status-eyebrow')).toHaveTextContent('Заявка в работе')
+
+    cleanup()
+    openAt('?scenario=delivered')
+    expect(screen.getByTestId('status-eyebrow')).toHaveTextContent('Заявка завершена')
+  })
+
   it('закрывает диалог сценариев кнопкой «Закрыть»', async () => {
     const user = userEvent.setup()
     openAt()
 
     await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
     const dialog = screen.getByTestId('scenario-dialog')
     expect(dialog).toHaveAttribute('open')
 
     await user.click(within(dialog).getByRole('button', { name: 'Закрыть' }))
     expect(dialog).not.toHaveAttribute('open')
-    expect(screen.getByTestId('status-title')).toHaveTextContent('Подбираем товары')
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Заявка получена')
   })
 })
 

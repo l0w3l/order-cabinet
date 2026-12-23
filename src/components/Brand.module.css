@@ -22,14 +22,14 @@
   font-size: 1.14rem;
   font-weight: 750;
   letter-spacing: -0.015em;
-  color: var(--ink);
+  color: #fff;
 }
 
 .tagline {
   margin-top: 2px;
   font-size: 0.76rem;
   font-weight: 500;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.54);
 }
 
 @media (max-width: 560px) {

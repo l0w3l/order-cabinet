@@ -60,14 +60,17 @@ const main = async () => {
       console.log('saved', filename)
     }
 
-    // Диалог сценариев
+    // Демо-плеер: развёрнутый режим
     await page.goto(baseUrl, { waitUntil: 'networkidle' })
     await page.evaluate(() => document.fonts.ready)
     await page.getByTestId('open-scenarios').click()
     await page.waitForTimeout(350)
+    await page.screenshot({ path: resolve(outputDir, '06-demo-dock-desktop.png') })
+    console.log('saved 06-demo-dock-desktop.png')
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
+    await page.waitForTimeout(350)
     await page.screenshot({ path: resolve(outputDir, '06-scenarios-dialog-desktop.png') })
     console.log('saved 06-scenarios-dialog-desktop.png')
-    await page.keyboard.press('Escape')
 
     // Диалог оплаты
     await page.goto(urlFor('offer_ready'), { waitUntil: 'networkidle' })
@@ -114,9 +117,12 @@ const main = async () => {
     await phone.evaluate(() => window.scrollTo(0, 0))
     await phone.getByTestId('open-scenarios').click()
     await phone.waitForTimeout(350)
+    await phone.screenshot({ path: resolve(outputDir, '11-demo-dock-mobile.png') })
+    console.log('saved 11-demo-dock-mobile.png')
+    await phone.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
+    await phone.waitForTimeout(350)
     await phone.screenshot({ path: resolve(outputDir, '11-scenarios-dialog-mobile.png') })
     console.log('saved 11-scenarios-dialog-mobile.png')
-    await phone.keyboard.press('Escape')
 
     await phone.goto(urlFor('offer_ready'), { waitUntil: 'networkidle' })
     await phone.evaluate(() => document.fonts.ready)

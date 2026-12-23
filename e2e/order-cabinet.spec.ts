@@ -43,8 +43,8 @@ test.describe('Базовый сценарий (данные order.json)', () =>
 
     await expect(page.getByTestId('payer-name')).toHaveText('ООО Учебный покупатель')
     await expect(page.getByText('0000000000').first()).toBeVisible()
-    await expect(page.getByText('Вымышленные учебные реквизиты. Не для реальных платежей.')).toBeVisible()
-    await expect(page.getByText('Учебный счёт. Не для реальных платежей.')).toBeVisible()
+    await expect(page.getByText('Вымышленные учебные реквизиты. Не для реальных платежей.')).toHaveCount(0)
+    await expect(page.getByText('Учебный счёт. Не для реальных платежей.')).toHaveCount(0)
   })
 
   test('скачивает приложенный PDF-счёт: файл существует и является PDF', async ({ page }) => {
@@ -124,6 +124,7 @@ test.describe('Все состояния обработки', () => {
   test('received: нет счёта, итога и ссылок на скачивание', async ({ page }) => {
     await page.goto('/?scenario=received')
 
+    await expect(page.getByTestId('status-eyebrow')).toHaveText('Заявка в работе')
     await expect(page.getByTestId('item-pending')).toHaveCount(10)
     await expect(page.getByTestId('item-matched')).toHaveCount(0)
     await expect(page.locator('[data-download-invoice]')).toHaveCount(0)
@@ -131,13 +132,38 @@ test.describe('Все состояния обработки', () => {
     await expect(page.getByTestId('invoice-card')).toContainText('Счёт ещё не сформирован')
     await expect(page.getByTestId('items-summary')).toHaveText('10 позиций ожидают подбора')
   })
+
+  test('delivered: eyebrow сообщает о завершённой заявке', async ({ page }) => {
+    await page.goto('/?scenario=delivered')
+    await expect(page.getByTestId('status-eyebrow')).toHaveText('Заявка завершена')
+  })
 })
 
 test.describe('Демо-сценарии и действия покупателя', () => {
+  test('демо-плеер проходит шаги автоматически и останавливается на паузе', async ({ page }) => {
+    await page.goto('/?scenario=received')
+
+    await page.getByTestId('open-scenarios').click()
+    const player = page.getByTestId('demo-player')
+    await expect(player).toContainText('Заявка получена')
+    await expect(player.getByTestId('demo-play')).toHaveAccessibleName('Пауза демо-тура')
+
+    const matchingUrl = page.waitForURL((url) => url.pathname === '/' && !url.searchParams.has('scenario'))
+    await matchingUrl
+    await expect(page.getByTestId('status-title')).toHaveText('Подбираем товары')
+
+    await player.getByTestId('demo-play').click()
+    await expect(player.getByTestId('demo-play')).toHaveAccessibleName('Запустить демо-тур')
+    const pausedUrl = page.url()
+    await page.waitForTimeout(900)
+    expect(page.url()).toBe(pausedUrl)
+  })
+
   test('переключатель сценариев меняет состояние и сохраняет его в адресе', async ({ page }) => {
     await page.goto('/')
 
     await page.getByTestId('open-scenarios').click()
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     await expect(page.getByTestId('scenario-dialog')).toBeVisible()
 
     await page.getByTestId('scenario-option-offer_ready').click()
@@ -154,21 +180,23 @@ test.describe('Демо-сценарии и действия покупател�
 
     // Возврат к базовому сценарию убирает параметр из адреса
     await page.getByTestId('open-scenarios').click()
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     await page.getByTestId('scenario-option-matching').click()
     await expect(page).not.toHaveURL(/scenario=/)
     await expect(page.getByTestId('status-title')).toHaveText('Подбираем товары')
     await expect(page.getByTestId('order-total')).toContainText(RUB)
   })
 
-  test('диалог сценариев закрывается по Esc и не меняет состояние', async ({ page }) => {
+  test('диалог сценариев закрывается по Esc и сохраняет первый шаг тура', async ({ page }) => {
     await page.goto('/')
 
     await page.getByTestId('open-scenarios').click()
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     await expect(page.getByTestId('scenario-dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('scenario-dialog')).toBeHidden()
-    await expect(page.getByTestId('status-title')).toHaveText('Подбираем товары')
-    await expect(page).not.toHaveURL(/scenario=/)
+    await expect(page.getByTestId('status-title')).toHaveText('Заявка получена')
+    await expect(page).toHaveURL(/\?scenario=received$/)
   })
 
   test('фокус удерживается внутри диалога и возвращается на кнопку открытия', async ({ page }) => {
@@ -176,6 +204,7 @@ test.describe('Демо-сценарии и действия покупател�
     const opener = page.getByTestId('open-scenarios')
 
     await opener.click()
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     const dialog = page.getByTestId('scenario-dialog')
     await expect(dialog).toBeVisible()
     // При открытии фокус — на контейнере диалога, скринридер объявляет его заголовок
@@ -200,7 +229,7 @@ test.describe('Демо-сценарии и действия покупател�
     // После закрытия по Esc фокус возвращается на кнопку, открывшую диалог
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(opener).toBeFocused()
+    await expect(page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' })).toBeFocused()
   })
 
   test('оплата: диалог прототипа и переход в «Собираем заказ» с оплаченным PDF', async ({ page }) => {
@@ -318,6 +347,7 @@ test.describe('Доступность (axe)', () => {
   test('открытый диалог сценариев также проходит проверку доступности', async ({ page }) => {
     await page.goto('/?scenario=offer_ready')
     await page.getByTestId('open-scenarios').click()
+    await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     const dialog = page.getByTestId('scenario-dialog')
     await expect(dialog).toBeVisible()
     // Ждём завершения короткой анимации открытия, чтобы axe оценивал финальные цвета

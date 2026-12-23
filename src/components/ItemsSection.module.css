@@ -1,5 +1,13 @@
 .section {
   margin-top: clamp(30px, 4.2vw, 46px);
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity .6s ease, transform .6s ease;
+}
+
+.revealed {
+  opacity: 1;
+  transform: none;
 }
 
 .head {
@@ -117,7 +125,14 @@
   box-shadow: var(--shadow-xs);
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    box-shadow 0.15s ease,
+    transform 0.2s ease;
+}
+
+.item:hover {
+  border-color: rgba(21, 94, 70, .3);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
 }
 
 .matched:hover {

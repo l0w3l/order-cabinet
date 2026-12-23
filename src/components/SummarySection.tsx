@@ -1,8 +1,10 @@
-import { CreditCard, FileText, ReceiptText, ShieldCheck, Wallet } from 'lucide-react'
+import { CreditCard, FileText, ReceiptText, Wallet } from 'lucide-react'
 import { formatRub, pluralRu } from '../domain/money'
 import type { OrderView, Tone } from '../domain/orderView'
 import { cx } from '../lib/cx'
 import { DownloadLink } from './DownloadLink'
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
+import { useReveal } from '../hooks/useReveal'
 import styles from './SummarySection.module.css'
 
 interface SummarySectionProps {
@@ -18,8 +20,10 @@ const PAYMENT_CHIP: Record<Tone, string> = {
 
 /** Две ключевые карточки покупателя: итог по заявке и счёт с оплатой. */
 export function SummarySection({ view, onPay }: SummarySectionProps) {
+  const { ref, revealed } = useReveal<HTMLDivElement>()
+
   return (
-    <div className={styles.grid}>
+    <div ref={ref} className={cx(styles.grid, revealed && styles.revealed)}>
       <TotalCard view={view} />
       <InvoiceCard view={view} onPay={onPay} />
     </div>
@@ -28,6 +32,7 @@ export function SummarySection({ view, onPay }: SummarySectionProps) {
 
 function TotalCard({ view }: { view: OrderView }) {
   const hasTotal = view.totalKopecks !== null
+  const animatedTotal = useAnimatedNumber(view.totalKopecks)
   const badgeChip = view.totalBadgeTone === 'amber' ? 'chipAmber' : 'chipGreen'
 
   const matchedLabel = `${view.matchedCount} ${pluralRu(view.matchedCount, ['позиция', 'позиции', 'позиций'])} в сумме`
@@ -54,7 +59,7 @@ function TotalCard({ view }: { view: OrderView }) {
         className={cx(styles.totalValue, !hasTotal && styles.totalValueEmpty, 'num')}
         data-testid="order-total"
       >
-        {hasTotal ? formatRub(view.totalKopecks ?? 0) : 'Пока не рассчитан'}
+        {hasTotal ? formatRub(animatedTotal ?? 0) : 'Пока не рассчитан'}
       </p>
 
       <p className={styles.totalNote}>{view.totalNote}</p>
@@ -87,33 +92,25 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
           <ReceiptText size={16} aria-hidden="true" />
           Счёт и оплата
         </span>
-        {invoice.available && (
-          <span className={styles.trainingBadge}>
-            <ShieldCheck size={13} aria-hidden="true" />
-            Учебный документ
-          </span>
-        )}
+        {invoice.available && <span className={styles.invoiceMeta}>PDF · {invoice.payment.label}</span>}
       </div>
 
       {invoice.available ? (
-        <div className={styles.invoiceBody}>
-          <div className={styles.docRow}>
-            <span className={styles.docIcon} aria-hidden="true">
-              <FileText size={24} />
-            </span>
-            <div>
-              <h3 id="invoice-title" className={styles.docTitle}>
-                {invoice.title}
-              </h3>
-              <p className={styles.docNumber}>
-                Счёт № <span className="num">{invoice.number}</span>
-              </p>
-              <p className={styles.docMeta}>{invoice.meta}</p>
+          <div className={styles.invoiceBody}>
+            <div className={styles.docRow}>
+              <InvoicePreview />
+              <div>
+                <h3 id="invoice-title" className={styles.docTitle}>
+                  {invoice.title}
+                </h3>
+                <p className={styles.docNumber}>
+                  Счёт № <span className="num">{invoice.number}</span>
+                </p>
+                <p className={styles.docMeta}>{invoice.meta}</p>
+              </div>
             </div>
+            <DownloadLink invoice={invoice} variant="primary" block />
           </div>
-          <DownloadLink invoice={invoice} variant="primary" block />
-          {invoice.trainingNote && <p className={styles.docNote}>{invoice.trainingNote}</p>}
-        </div>
       ) : (
         <div className={styles.emptyInvoice}>
           <span className={styles.docIconMuted} aria-hidden="true">
@@ -148,5 +145,24 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
         )}
       </div>
     </section>
+  )
+}
+
+function InvoicePreview() {
+  return (
+    <span className={styles.invoicePreview} aria-hidden="true">
+      <span className={styles.previewHead}>
+        <span className={styles.previewMark} />
+        <span className={styles.previewLabel}>СЧЁТ</span>
+      </span>
+      <span className={styles.previewLine} />
+      <span className={`${styles.previewLine} ${styles.previewLineShort}`} />
+      <span className={styles.previewRows}>
+        <span />
+        <span />
+        <span />
+      </span>
+      <span className={styles.previewTotal}>₽</span>
+    </span>
   )
 }

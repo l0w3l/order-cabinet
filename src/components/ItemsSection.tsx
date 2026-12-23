@@ -4,6 +4,7 @@ import { formatQuantity, formatRub } from '../domain/money'
 import type { OrderItemView, OrderView, ProposedOfferView } from '../domain/orderView'
 import { cx } from '../lib/cx'
 import styles from './ItemsSection.module.css'
+import { useReveal } from '../hooks/useReveal'
 
 interface ItemsSectionProps {
   view: OrderView
@@ -11,13 +12,14 @@ interface ItemsSectionProps {
 
 /** Список позиций: подобранные с ценой и сроком, отдельно — ожидающие подбора. */
 export function ItemsSection({ view }: ItemsSectionProps) {
+  const { ref, revealed } = useReveal<HTMLElement>()
   const hasMatched = view.matchedCount > 0
   const hasPending = view.pendingCount > 0
   // Все ожидающие позиции уже имеют найденный вариант и ждут только подтверждения покупателя
   const allPendingProposed = hasPending && view.pendingItems.every((item) => item.proposedOffer !== null)
 
   return (
-    <section className={styles.section} id="items" aria-labelledby="items-title">
+    <section ref={ref} className={cx(styles.section, revealed && styles.revealed)} id="items" aria-labelledby="items-title">
       <div className={styles.head}>
         <div>
           <p className={styles.eyebrow}>Состав заявки</p>

@@ -1,7 +1,9 @@
-import { Building2, Info, ShieldCheck, Store } from 'lucide-react'
+import { Building2, Store } from 'lucide-react'
 import { seller } from '../data/seller'
 import type { InvoiceView } from '../domain/orderView'
 import type { Payer } from '../domain/types'
+import { cx } from '../lib/cx'
+import { useReveal } from '../hooks/useReveal'
 import styles from './PayerSection.module.css'
 
 interface PayerSectionProps {
@@ -9,10 +11,12 @@ interface PayerSectionProps {
   invoice: InvoiceView
 }
 
-/** Реквизиты покупателя/плательщика и продавца из учебного счёта. */
+/** Реквизиты покупателя/плательщика и продавца заявки. */
 export function PayerSection({ payer, invoice }: PayerSectionProps) {
+  const { ref, revealed } = useReveal<HTMLElement>()
+
   return (
-    <section className={styles.section} aria-labelledby="payer-title">
+    <section ref={ref} className={cx(styles.section, revealed && styles.revealed)} aria-labelledby="payer-title">
       <div className={styles.head}>
         <p className={styles.eyebrow}>Данные сторон</p>
         <h2 id="payer-title" className={styles.title}>
@@ -27,10 +31,7 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
               <Building2 size={16} aria-hidden="true" />
               Покупатель и плательщик
             </span>
-            <span className={styles.trainingChip}>
-              <ShieldCheck size={13} aria-hidden="true" />
-              Учебные реквизиты
-            </span>
+            <span className={styles.neutralChip}>Плательщик</span>
           </div>
 
           <h3 id="payer-card-title" className={styles.orgName} data-testid="payer-name">
@@ -60,10 +61,6 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
             </div>
           </dl>
 
-          <p className={styles.note}>
-            <Info size={15} aria-hidden="true" />
-            <span>{payer.note}</span>
-          </p>
         </article>
 
         <article className={styles.card} aria-labelledby="seller-card-title">
@@ -72,7 +69,7 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
               <Store size={16} aria-hidden="true" />
               Продавец
             </span>
-            <span className={styles.neutralChip}>Вымышленная организация</span>
+            <span className={styles.neutralChip}>Поставщик</span>
           </div>
 
           <h3 id="seller-card-title" className={styles.orgName}>
@@ -82,24 +79,20 @@ export function PayerSection({ payer, invoice }: PayerSectionProps) {
           <dl className={styles.details}>
             <div className={`${styles.detail} ${styles.detailWide}`}>
               <dt>Роль</dt>
-              <dd>Поставщик в учебном счёте</dd>
+              <dd>Поставщик в счёте</dd>
             </div>
             <div className={`${styles.detail} ${styles.detailWide}`}>
               <dt>Банковские реквизиты</dt>
-              <dd>Не указаны — документ учебный</dd>
+              <dd>Не указаны</dd>
             </div>
             {invoice.available && invoice.number && (
               <div className={`${styles.detail} ${styles.detailWide}`}>
                 <dt>Документ</dt>
-                <dd>Учебный счёт № {invoice.number}</dd>
+                <dd>Счёт № {invoice.number}</dd>
               </div>
             )}
           </dl>
 
-          <p className={styles.note}>
-            <Info size={15} aria-hidden="true" />
-            <span>{seller.note}</span>
-          </p>
         </article>
       </div>
     </section>

@@ -1,4 +1,6 @@
 .link {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,6 +21,20 @@
     box-shadow 0.15s ease,
     transform 0.15s ease;
 }
+
+.link::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -42%;
+  width: 28%;
+  content: '';
+  background: rgba(255, 255, 255, .35);
+  transform: skewX(-18deg);
+  transition: left .5s ease;
+}
+
+.link:hover::after { left: 120%; }
 
 .link:hover {
   transform: translateY(-1px);

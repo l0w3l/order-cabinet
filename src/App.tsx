@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CreditCard, MessageCircle } from 'lucide-react'
+import { cx } from './lib/cx'
 import styles from './App.module.css'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
@@ -20,6 +21,7 @@ import {
   type ScenarioId,
 } from './domain/scenarios'
 import { useScenario } from './hooks/useScenario'
+import { DemoPlayer } from './components/DemoPlayer'
 
 type DialogKind = 'scenarios' | 'pay' | 'manager' | null
 
@@ -38,6 +40,9 @@ export default function App() {
 
   const [dialog, setDialog] = useState<DialogKind>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [demoOpen, setDemoOpen] = useState(false)
+  const [demoPlaying, setDemoPlaying] = useState(false)
+  const [demoRun, setDemoRun] = useState(0)
 
   useEffect(() => {
     if (!toast) return
@@ -50,13 +55,26 @@ export default function App() {
   }, [])
 
   const selectScenario = useCallback(
-    (next: ScenarioId) => {
+    (next: ScenarioId, shouldScroll = true) => {
       setScenario(next)
       setDialog(null)
-      scrollToTop()
+      if (shouldScroll) scrollToTop()
     },
     [scrollToTop, setScenario],
   )
+
+  const startDemo = useCallback(() => {
+    setScenario('received')
+    setDemoRun((run) => run + 1)
+    setDemoOpen(true)
+    setDemoPlaying(true)
+    scrollToTop()
+  }, [scrollToTop, setScenario])
+
+  const stopDemo = useCallback(() => {
+    setDemoPlaying(false)
+    setDemoOpen(false)
+  }, [])
 
   const handleAction = useCallback(
     (kind: ActionKind) => {
@@ -90,7 +108,10 @@ export default function App() {
   }, [scrollToTop, setScenario])
 
   const closeDialog = useCallback(() => setDialog(null), [])
-  const openScenarios = useCallback(() => setDialog('scenarios'), [])
+  const openScenarios = useCallback(() => {
+    setDemoPlaying(false)
+    setDialog('scenarios')
+  }, [])
 
   return (
     <div className={styles.app} id="top" data-scenario={scenarioId}>
@@ -98,10 +119,14 @@ export default function App() {
         Перейти к содержанию
       </a>
 
-      <Header scenarioLabel={SCENARIOS[scenarioId].menuLabel} onOpenScenarios={openScenarios} />
+      <Header
+        scenarioLabel={SCENARIOS[scenarioId].menuLabel}
+        onStartDemo={startDemo}
+        demoOpen={demoOpen}
+      />
 
       <main id="main-content" className={styles.main} tabIndex={-1}>
-        <div className={`container ${styles.stack}`}>
+        <div className={cx('container', styles.stack, demoOpen && styles.stackDemoOpen)}>
           <div className={styles.pageHead}>
             <h1 className={styles.h1}>
               Заявка № <span className="num">{view.orderNumber}</span>
@@ -116,8 +141,21 @@ export default function App() {
         </div>
       </main>
 
-      <Footer reserveBarSpace={view.invoice.available} onOpenScenarios={openScenarios} />
-      <MobileActionBar view={view} />
+      <Footer
+        reserveBarSpace={view.invoice.available && !demoOpen}
+        onOpenScenarios={openScenarios}
+      />
+      {!demoOpen && <MobileActionBar view={view} />}
+      <DemoPlayer
+        key={`${demoOpen ? 'demo-open' : 'demo-closed'}-${demoRun}`}
+        open={demoOpen}
+        current={scenarioId}
+        playing={demoPlaying}
+        onPlayingChange={setDemoPlaying}
+        onSelect={selectScenario}
+        onClose={stopDemo}
+        onOpenDetails={openScenarios}
+      />
 
       <ScenarioDialog
         open={dialog === 'scenarios'}

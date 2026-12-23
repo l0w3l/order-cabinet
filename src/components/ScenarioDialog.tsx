@@ -38,7 +38,7 @@ export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDia
       <div className={styles.sheet}>
         <div className={styles.head}>
           <div>
-            <p className={styles.eyebrow}>Учебный прототип</p>
+            <p className={styles.eyebrow}>Демо-тур</p>
             <h2 id="scenario-dialog-title" className={styles.title}>
               Сценарии демо
             </h2>

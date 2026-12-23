@@ -5,6 +5,7 @@ import { baseOrder } from '../data/baseOrder'
 import { buildOrderView, tidyName } from './orderView'
 import {
   DEFAULT_SCENARIO,
+  DEMO_TOUR_ORDER,
   SCENARIO_IDS,
   SCENARIO_ORDER,
   SCENARIOS,
@@ -46,6 +47,18 @@ describe('Сценарии: реестр и URL', () => {
     const special = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'special')
     expect(main).toEqual(['received', 'matching', 'offer_ready', 'paid', 'shipped', 'delivered'])
     expect(special).toEqual(['clarification'])
+  })
+
+  it('авто-тур показывает уточнение перед готовым предложением', () => {
+    expect(DEMO_TOUR_ORDER).toEqual([
+      'received',
+      'matching',
+      'clarification',
+      'offer_ready',
+      'paid',
+      'shipped',
+      'delivered',
+    ])
   })
 })
 

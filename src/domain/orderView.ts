@@ -85,8 +85,6 @@ export interface InvoiceView {
   meta: string | null
   url: string | null
   fileName: string | null
-  isTraining: boolean
-  trainingNote: string | null
   payment: PaymentView
 }
 
@@ -328,8 +326,6 @@ function buildInvoice(order: BaseOrder, kind: InvoiceKind, payment: PaymentState
       meta: null,
       url: null,
       fileName: null,
-      isTraining: true,
-      trainingNote: order.invoice.note,
       payment: paymentView,
     }
   }
@@ -350,8 +346,6 @@ function buildInvoice(order: BaseOrder, kind: InvoiceKind, payment: PaymentState
     meta: 'PDF · 1 страница',
     url: file.url,
     fileName: file.fileName,
-    isTraining: true,
-    trainingNote: order.invoice.note,
     payment: paymentView,
   }
 }
