@@ -12,7 +12,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test",
+    "e2e": "npm run build && playwright test",
     "invoices:build": "node scripts/generate-invoices.mjs",
     "screenshots": "node scripts/screenshots.mjs"
   },
@@ -34,6 +34,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
     "oxlint": "^1.98.0",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

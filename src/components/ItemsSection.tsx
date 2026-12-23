@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { Check, CornerDownRight, Hourglass, Truck } from 'lucide-react'
+import { Check, Clock, CornerDownRight, Hourglass, Truck } from 'lucide-react'
 import { formatQuantity, formatRub } from '../domain/money'
-import type { OrderItemView, OrderView } from '../domain/orderView'
+import type { OrderItemView, OrderView, ProposedOfferView } from '../domain/orderView'
 import { cx } from '../lib/cx'
 import styles from './ItemsSection.module.css'
 
@@ -13,6 +13,8 @@ interface ItemsSectionProps {
 export function ItemsSection({ view }: ItemsSectionProps) {
   const hasMatched = view.matchedCount > 0
   const hasPending = view.pendingCount > 0
+  // Все ожидающие позиции уже имеют найденный вариант и ждут только подтверждения покупателя
+  const allPendingProposed = hasPending && view.pendingItems.every((item) => item.proposedOffer !== null)
 
   return (
     <section className={styles.section} id="items" aria-labelledby="items-title">
@@ -62,29 +64,40 @@ export function ItemsSection({ view }: ItemsSectionProps) {
           <div className={styles.groupHead}>
             <div className={styles.groupTitleRow}>
               <h3 className={styles.groupTitle}>
-                {view.pendingCount === 1 ? 'Ожидает подбора' : 'Ожидают подбора'}
+                {allPendingProposed
+                  ? 'Ждёт вашего подтверждения'
+                  : view.pendingCount === 1
+                    ? 'Ожидает подбора'
+                    : 'Ожидают подбора'}
               </h3>
               <span className={cx('chip', 'chipAmber', 'num')} data-testid="pending-count">
                 {view.pendingCount}
               </span>
             </div>
             <p className={cx(styles.groupHint, styles.groupHintPending)}>
-              {view.pendingCount === 1
-                ? 'Не входит в счёт и итог: цена появится, когда менеджер подберёт товар поставщика.'
-                : 'Не входят в счёт и итог: цены появятся, когда менеджер подберёт товары поставщиков.'}
+              {allPendingProposed
+                ? 'Цена и срок уже известны, но позиция войдёт в счёт и итог только после вашего подтверждения.'
+                : view.pendingCount === 1
+                  ? 'Не входит в счёт и итог: цена появится, когда менеджер подберёт товар поставщика.'
+                  : 'Не входят в счёт и итог: цены появятся, когда менеджер подберёт товары поставщиков.'}
             </p>
           </div>
 
           <ol className={styles.list}>
-            {view.pendingItems.map((item) => (
-              <PendingItem key={item.id} item={item} />
-            ))}
+            {view.pendingItems.map((item) =>
+              item.proposedOffer ? (
+                <ProposedItem key={item.id} item={item} offer={item.proposedOffer} />
+              ) : (
+                <PendingItem key={item.id} item={item} />
+              ),
+            )}
           </ol>
         </div>
       )}
 
       <p className={styles.footnote}>
-        Итог и счёт формируются только по позициям, для которых есть предложение поставщика.
+        В итог и счёт входят только подобранные позиции. Позиции, которые ждут подбора или
+        подтверждения, в сумму не входят.
       </p>
     </section>
   )
@@ -152,6 +165,71 @@ function MatchedItem({ item }: { item: OrderItemView }) {
   )
 }
 
+/** Позиция, по которой найден вариант, но он ещё не подтверждён покупателем. */
+function ProposedItem({ item, offer }: { item: OrderItemView; offer: ProposedOfferView }) {
+  return (
+    <li
+      className={cx(styles.item, styles.proposed)}
+      data-testid="item-proposed"
+      data-item-id={item.id}
+    >
+      <div className={styles.pos}>
+        <span className={styles.posNumber}>№&nbsp;{item.id}</span>
+        <span className={cx('chip', 'chipAmber', styles.statusChip)}>
+          <Clock size={12} aria-hidden="true" />
+          Ждёт ответа
+        </span>
+      </div>
+
+      <div className={styles.product}>
+        <div>
+          <span className={styles.blockLabel}>Ваша позиция</span>
+          <p className={styles.clientName}>{item.clientName}</p>
+        </div>
+
+        <div className={styles.supplierBlockProposed}>
+          <div className={styles.supplierHead}>
+            <span className={styles.blockLabelAmber}>
+              <CornerDownRight size={13} aria-hidden="true" />
+              Вариант на подтверждении
+            </span>
+            <span className={styles.sku}>
+              Арт. <span className="num">{offer.supplierSku}</span>
+            </span>
+          </div>
+          <p className={styles.supplierName}>{offer.supplierName}</p>
+        </div>
+      </div>
+
+      <Cell label="Кол-во" value={formatQuantity(item.quantity, item.unit)} className={styles.qtyCell} />
+      <Cell
+        label="Цена за ед."
+        value={formatRub(offer.unitPriceKopecks)}
+        className={styles.priceCell}
+      />
+      <Cell
+        label="Сумма"
+        value={formatRub(offer.lineTotalKopecks)}
+        hint="не входит в итог"
+        hintClassName={styles.cellHintAmber}
+        strong
+        className={styles.sumCell}
+      />
+      <Cell
+        label="Отгрузка"
+        numeric={false}
+        className={styles.etaCell}
+        value={
+          <span className={styles.eta}>
+            <Truck size={15} aria-hidden="true" />
+            <span>{offer.shippingEta}</span>
+          </span>
+        }
+      />
+    </li>
+  )
+}
+
 function PendingItem({ item }: { item: OrderItemView }) {
   return (
     <li
@@ -204,6 +282,7 @@ interface CellProps {
   label: string
   value: ReactNode
   hint?: string
+  hintClassName?: string
   strong?: boolean
   empty?: boolean
   numeric?: boolean
@@ -214,6 +293,7 @@ function Cell({
   label,
   value,
   hint,
+  hintClassName,
   strong = false,
   empty = false,
   numeric = true,
@@ -232,7 +312,7 @@ function Cell({
       >
         {value}
       </span>
-      {hint && <span className={styles.cellHint}>{hint}</span>}
+      {hint && <span className={cx(styles.cellHint, hintClassName)}>{hint}</span>}
     </div>
   )
 }

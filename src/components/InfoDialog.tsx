@@ -39,6 +39,7 @@ export function InfoDialog({
     <dialog
       ref={ref}
       className={styles.dialog}
+      tabIndex={-1}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(event) => {

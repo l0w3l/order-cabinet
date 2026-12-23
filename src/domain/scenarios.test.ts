@@ -148,6 +148,35 @@ describe('Сценарий clarification', () => {
     expect(v.invoice.payment.state).toBe('preliminary_unpaid')
   })
 
+  it('показывает найденный вариант по позиции 10, но не включает его в итог до подтверждения', () => {
+    const tenth = v.items.find((item) => item.id === 10)
+    expect(tenth?.status).toBe('pending')
+    expect(tenth?.unitPriceKopecks).toBeNull()
+    expect(tenth?.proposedOffer).toEqual({
+      supplierName: 'Тройник ПВХ для наружной канализации DN160/110, 45°',
+      supplierSku: 'DEMO-010',
+      unitPriceKopecks: 124500,
+      lineTotalKopecks: 498000,
+      shippingEta: '5–7 рабочих дней после оплаты',
+    })
+    // Вариант ещё не в сумме: итог остаётся 131 786 ₽, а не 136 766 ₽
+    expect(v.totalKopecks).toBe(13178600)
+    expect(v.pendingCount).toBe(1)
+    expect(v.matchedCount).toBe(9)
+    expect(v.itemsSummary).toBe('10 позиций · 9 подобрано · 1 ждёт подтверждения')
+    // Покупатель видит и цену варианта, и будущий итог до подтверждения
+    expect(v.action.text).toContain('4 980 ₽')
+    expect(v.action.text).toContain('136 766 ₽')
+    expect(v.totalNote).toContain('4 980 ₽')
+    expect(v.totalNote).toContain('136 766 ₽')
+  })
+
+  it('в базовом сценарии и после завершения подбора proposedOffer отсутствует', () => {
+    expect(view('matching').items.find((item) => item.id === 10)?.proposedOffer).toBeNull()
+    expect(view('received').items.every((item) => item.proposedOffer === null)).toBe(true)
+    expect(view('offer_ready').items.every((item) => item.proposedOffer === null)).toBe(true)
+  })
+
   it('в степпере текущим остаётся этап подбора', () => {
     expect(v.stage).toBe('matching')
     expect(v.stageIndex).toBe(1)

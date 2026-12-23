@@ -27,6 +27,7 @@ export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDia
     <dialog
       ref={ref}
       className={styles.dialog}
+      tabIndex={-1}
       aria-labelledby="scenario-dialog-title"
       onClose={onClose}
       onClick={(event) => {

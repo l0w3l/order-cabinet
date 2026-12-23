@@ -171,11 +171,51 @@ test.describe('Демо-сценарии и действия покупател�
     await expect(page).not.toHaveURL(/scenario=/)
   })
 
+  test('фокус удерживается внутри диалога и возвращается на кнопку открытия', async ({ page }) => {
+    await page.goto('/')
+    const opener = page.getByTestId('open-scenarios')
+
+    await opener.click()
+    const dialog = page.getByTestId('scenario-dialog')
+    await expect(dialog).toBeVisible()
+    // При открытии фокус — на контейнере диалога, скринридер объявляет его заголовок
+    await expect(dialog).toBeFocused()
+
+    // Первый Tab ведёт на кнопку закрытия — первый интерактивный элемент
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Закрыть' })).toBeFocused()
+
+    // Проход вперёд и назад по кругу не выпускает фокус за пределы диалога
+    const focusIsInsideDialog = () =>
+      page.evaluate(() => Boolean(document.activeElement?.closest('dialog[open]')))
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press('Tab')
+      expect(await focusIsInsideDialog(), `Tab №${step + 1} вышел из диалога`).toBe(true)
+    }
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press('Shift+Tab')
+      expect(await focusIsInsideDialog(), `Shift+Tab №${step + 1} вышел из диалога`).toBe(true)
+    }
+
+    // После закрытия по Esc фокус возвращается на кнопку, открывшую диалог
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(opener).toBeFocused()
+  })
+
   test('оплата: диалог прототипа и переход в «Собираем заказ» с оплаченным PDF', async ({ page }) => {
     await page.goto('/?scenario=offer_ready')
 
-    await page.getByTestId('primary-action').click()
+    // Кнопка в карточке счёта открывает тот же диалог оплаты
+    await page.getByTestId('invoice-pay').click()
     const dialog = page.getByTestId('pay-dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('heading')).toHaveText('Оплата в прототипе не подключена')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('status-title')).toHaveText('Ждём вашего решения')
+
+    await page.getByTestId('primary-action').click()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('heading')).toHaveText('Оплата в прототипе не подключена')
     await expect(dialog).toContainText('приём платежей и банковские реквизиты не подключены')
@@ -196,12 +236,37 @@ test.describe('Демо-сценарии и действия покупател�
     expect(bytes.length).toBeGreaterThan(50_000)
   })
 
-  test('уточнение: вопрос менеджеру и подтверждение варианта', async ({ page }) => {
+  test('уточнение: покупатель видит предложенный вариант и подтверждает его', async ({ page }) => {
     await page.goto('/?scenario=clarification')
 
     await expect(page.getByTestId('status-title')).toHaveText('Нужно ваше уточнение')
     await expect(page.getByTestId('primary-action')).toHaveText('Подтвердить вариант')
     await expect(page.getByTestId('order-total')).toContainText(RUB)
+
+    // В списке позиций — найденный вариант, который ждёт подтверждения и пока не входит в итог
+    await expect(page.getByTestId('pending-group')).toContainText('Ждёт вашего подтверждения')
+    await expect(page.getByTestId('pending-group')).toContainText(
+      'войдёт в счёт и итог только после вашего подтверждения',
+    )
+    const proposed = page.getByTestId('item-proposed')
+    await expect(proposed).toHaveCount(1)
+    await expect(page.getByTestId('item-pending')).toHaveCount(0)
+    await expect(proposed).toContainText('Ждёт ответа')
+    await expect(proposed).toContainText('Вариант на подтверждении')
+    await expect(proposed).toContainText('Тройник DN160/110 45°')
+    await expect(proposed).toContainText('Тройник ПВХ для наружной канализации DN160/110, 45°')
+    await expect(proposed).toContainText('Арт. DEMO-010')
+    await expect(proposed).toContainText(/1\s245\s₽/)
+    await expect(proposed).toContainText(/4\s980\s₽/)
+    await expect(proposed).toContainText('не входит в итог')
+    await expect(proposed).toContainText('5–7 рабочих дней после оплаты')
+
+    // Баннер объясняет, что именно подтверждается и как изменится итог
+    const banner = page.getByTestId('action-banner')
+    await expect(banner).toContainText(/4\s980\s₽/)
+    await expect(banner).toContainText(/136\s766\s₽/)
+    await expect(page.getByTestId('total-card')).toContainText(/4\s980\s₽/)
+    await expect(page.getByTestId('total-card')).toContainText(/136\s766\s₽/)
 
     await page.getByTestId('secondary-action').click()
     const managerDialog = page.getByTestId('manager-dialog')

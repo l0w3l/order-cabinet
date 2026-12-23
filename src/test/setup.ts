@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { vi } from 'vitest'
 
-// jsdom не реализует прокрутку окна — подменяем, чтобы демо-переходы не шумели в тестах.
-window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
+// Настройки ниже нужны только для тестов в окружении jsdom (не для node-тестов PDF).
+if (typeof window !== 'undefined') {
+  // jsdom не реализует прокрутку окна — подменяем, чтобы демо-переходы не шумели в тестах.
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
+}
 
 // В части версий jsdom нет showModal()/close() у <dialog> — добавляем минимальную реализацию.
 if (typeof HTMLDialogElement !== 'undefined') {

@@ -158,6 +158,18 @@ describe('Действия покупателя в прототипе', () => {
     expect(screen.getByTestId('primary-action')).toHaveTextContent('Подтвердить вариант')
     expect(plain(screen.getByTestId('order-total').textContent)).toBe('131 786 ₽')
 
+    // В карточке позиции покупатель видит вариант, который ему предлагают подтвердить
+    const proposed = screen.getAllByTestId('item-proposed')
+    expect(proposed).toHaveLength(1)
+    const proposedCard = proposed[0]!
+    expect(proposedCard).toHaveTextContent('Вариант на подтверждении')
+    expect(proposedCard).toHaveTextContent('Арт. DEMO-010')
+    expect(proposedCard).toHaveTextContent('Тройник ПВХ для наружной канализации DN160/110, 45°')
+    expect(plain(proposedCard.textContent)).toContain('1 245 ₽')
+    expect(plain(proposedCard.textContent)).toContain('4 980 ₽')
+    expect(proposedCard).toHaveTextContent('не входит в итог')
+    expect(screen.queryByTestId('item-pending')).not.toBeInTheDocument()
+
     await user.click(screen.getByTestId('primary-action'))
 
     expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')

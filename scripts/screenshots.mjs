@@ -102,6 +102,15 @@ const main = async () => {
     await phone.screenshot({ path: resolve(outputDir, '10-matching-mobile-pending.png') })
     console.log('saved 10-matching-mobile-pending.png')
 
+    await phone.goto(urlFor('clarification'), { waitUntil: 'networkidle' })
+    await phone.evaluate(() => document.fonts.ready)
+    await disableSmoothScroll(phone)
+    await scrollToSelector(phone, '[data-testid="pending-group"]', 70)
+    await phone.screenshot({ path: resolve(outputDir, '13-clarification-mobile-proposed.png') })
+    console.log('saved 13-clarification-mobile-proposed.png')
+
+    await phone.goto(urlFor('matching'), { waitUntil: 'networkidle' })
+    await phone.evaluate(() => document.fonts.ready)
     await phone.evaluate(() => window.scrollTo(0, 0))
     await phone.getByTestId('open-scenarios').click()
     await phone.waitForTimeout(350)

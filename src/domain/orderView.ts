@@ -37,6 +37,15 @@ export const INVOICE_FILES = {
 /*  View-модель                                                               */
 /* -------------------------------------------------------------------------- */
 
+/** Предложение поставщика, которое менеджер нашёл, но покупатель ещё не подтвердил. */
+export interface ProposedOfferView {
+  supplierName: string
+  supplierSku: string
+  unitPriceKopecks: number
+  lineTotalKopecks: number
+  shippingEta: string
+}
+
 export interface OrderItemView {
   id: number
   clientName: string
@@ -49,6 +58,11 @@ export interface OrderItemView {
   lineTotalKopecks: number | null
   /** Срок отгрузки, приведённый к типографскому виду («2–3 рабочих дня после оплаты»). */
   shippingEta: string | null
+  /**
+   * Вариант, который ждёт подтверждения покупателя (сценарий «Нужно уточнение»).
+   * Показывается в карточке позиции, но не входит в итог и счёт до подтверждения.
+   */
+  proposedOffer: ProposedOfferView | null
 }
 
 export type Tone = 'neutral' | 'amber' | 'green'
@@ -173,6 +187,7 @@ function toItemView(item: BaseOrderItem): OrderItemView {
     unitPriceKopecks: item.unitPriceKopecks,
     lineTotalKopecks: item.lineTotalKopecks,
     shippingEta: formatEta(item.shippingEta),
+    proposedOffer: null,
   }
 }
 
@@ -188,6 +203,7 @@ function toPendingItemView(item: BaseOrderItem): OrderItemView {
     unitPriceKopecks: null,
     lineTotalKopecks: null,
     shippingEta: null,
+    proposedOffer: null,
   }
 }
 
@@ -203,6 +219,21 @@ function withDemoOffer(item: BaseOrderItem): OrderItemView {
     unitPriceKopecks: DEMO_OFFER.unitPriceKopecks,
     lineTotalKopecks: DEMO_OFFER.unitPriceKopecks * item.quantity,
     shippingEta: formatEta(DEMO_OFFER.shippingEta),
+    proposedOffer: null,
+  }
+}
+
+/** Позиция ещё не в счёте, но найденный вариант уже показан покупателю на подтверждение. */
+function withProposedOffer(item: BaseOrderItem): OrderItemView {
+  return {
+    ...toPendingItemView(item),
+    proposedOffer: {
+      supplierName: tidyName(DEMO_OFFER.supplierName),
+      supplierSku: DEMO_OFFER.supplierSku,
+      unitPriceKopecks: DEMO_OFFER.unitPriceKopecks,
+      lineTotalKopecks: DEMO_OFFER.unitPriceKopecks * item.quantity,
+      shippingEta: formatEta(DEMO_OFFER.shippingEta) ?? DEMO_OFFER.shippingEta,
+    },
   }
 }
 
@@ -217,6 +248,13 @@ function buildItems(order: BaseOrder, mode: ItemsMode): OrderItemView[] {
         : toItemView(item),
     )
   }
+  if (mode === 'base_with_proposal') {
+    return order.items.map((item) =>
+      item.status === 'pending' && item.id === DEMO_OFFER_ITEM_ID
+        ? withProposedOffer(item)
+        : toItemView(item),
+    )
+  }
   return order.items.map(toItemView)
 }
 
@@ -224,17 +262,37 @@ function sumLineTotals(items: OrderItemView[]): number {
   return items.reduce((sum, item) => sum + (item.lineTotalKopecks ?? 0), 0)
 }
 
-function buildItemsSummary(totalCount: number, matchedCount: number, pendingCount: number): string {
+function buildItemsSummary(
+  totalCount: number,
+  matchedCount: number,
+  pendingItems: OrderItemView[],
+): string {
   const positions = `${totalCount} ${pluralRu(totalCount, ['позиция', 'позиции', 'позиций'])}`
 
   if (matchedCount === 0) {
     return `${positions} ожидают подбора`
   }
-  if (pendingCount === 0) {
+  if (pendingItems.length === 0) {
     return `${positions} · все подобраны`
   }
 
-  return `${positions} · ${matchedCount} ${pluralRu(matchedCount, ['подобрана', 'подобраны', 'подобрано'])} · ${pendingCount} ${pluralRu(pendingCount, ['ожидает', 'ожидают', 'ожидают'])} подбора`
+  const proposedCount = pendingItems.filter((item) => item.proposedOffer !== null).length
+  const awaitingMatchCount = pendingItems.length - proposedCount
+
+  const parts = [
+    positions,
+    `${matchedCount} ${pluralRu(matchedCount, ['подобрана', 'подобраны', 'подобрано'])}`,
+  ]
+  if (awaitingMatchCount > 0) {
+    parts.push(
+      `${awaitingMatchCount} ${pluralRu(awaitingMatchCount, ['ожидает', 'ожидают', 'ожидают'])} подбора`,
+    )
+  }
+  if (proposedCount > 0) {
+    parts.push(`${proposedCount} ${pluralRu(proposedCount, ['ждёт', 'ждут', 'ждут'])} подтверждения`)
+  }
+
+  return parts.join(' · ')
 }
 
 function buildProgress(matchedCount: number, pendingItems: OrderItemView[]) {
@@ -349,7 +407,7 @@ export function buildOrderView(order: BaseOrder, scenarioId: ScenarioId): OrderV
     totalBadge: content.totalBadge,
     totalBadgeTone: totalFinal ? (definition.payment === 'paid' ? 'green' : 'forest') : 'amber',
     totalNote: content.totalNote,
-    itemsSummary: buildItemsSummary(totalCount, matchedCount, pendingCount),
+    itemsSummary: buildItemsSummary(totalCount, matchedCount, pendingItems),
     stage: definition.stage,
     stageIndex,
     steps,

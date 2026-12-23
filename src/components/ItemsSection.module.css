@@ -131,6 +131,12 @@
   box-shadow: none;
 }
 
+.proposed {
+  background: linear-gradient(180deg, #fffaf1 0%, #fdf5e8 100%);
+  border-color: var(--amber-200);
+  box-shadow: none;
+}
+
 /* Колонка номера */
 
 .pos {
@@ -196,7 +202,8 @@
   gap: 4px 10px;
 }
 
-.blockLabelGreen {
+.blockLabelGreen,
+.blockLabelAmber {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -204,7 +211,23 @@
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.blockLabelGreen {
   color: var(--forest-700);
+}
+
+.blockLabelAmber {
+  color: var(--amber-700);
+}
+
+/* Вариант, который менеджер нашёл, но покупатель ещё не подтвердил */
+.supplierBlockProposed {
+  margin-top: 10px;
+  padding: 10px 12px 11px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px dashed var(--amber-300);
+  border-radius: 12px;
 }
 
 .sku {
@@ -334,6 +357,11 @@
   white-space: nowrap;
 }
 
+.cellHintAmber {
+  font-weight: 600;
+  color: var(--amber-700);
+}
+
 .eta {
   display: inline-flex;
   align-items: flex-start;
@@ -420,7 +448,8 @@
     gap: 4px 8px;
   }
 
-  .blockLabelGreen {
+  .blockLabelGreen,
+  .blockLabelAmber {
     font-size: 0.66rem;
     letter-spacing: 0.02em;
   }
