@@ -262,6 +262,7 @@ curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 │   ├── data/              order.json (копия из материалов), demoOffer.ts, seller.ts
 │   ├── domain/            money, scenarios, orderView (демо), liveOrder (данные API)
 │   ├── hooks/             useScenario, useLiveOrder, useModalDialog, useAnimatedNumber, useReveal
+│   ├── lib/               clipboard (копирование с fallback), publicAssetUrl, cx
 │   └── styles/            токены и базовые стили
 ├── Dockerfile             образ стенда
 └── README.md

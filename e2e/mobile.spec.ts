@@ -68,6 +68,7 @@ test.describe('Мобильная вёрстка', () => {
     const primary = page.getByTestId('primary-action')
     await expect(primary).toBeVisible()
     await expect(primary).toHaveText('Оплатить счёт')
+    await expect(page.getByTestId('bar-primary-action')).toHaveText('Оплатить счёт')
 
     const bannerBox = await page.getByTestId('action-banner').boundingBox()
     const stepperBox = await page.locator('ol[aria-label="Этапы обработки заявки"]').boundingBox()
@@ -90,6 +91,7 @@ test.describe('Мобильная вёрстка', () => {
     await page.evaluate(() => document.fonts.ready)
     const confirm = page.getByTestId('primary-action')
     await expect(confirm).toHaveText('Подтвердить вариант')
+    await expect(page.getByTestId('bar-primary-action')).toHaveText('Подтвердить вариант')
     const confirmBox = await confirm.boundingBox()
     const clarifyBar = await page.getByTestId('mobile-action-bar').boundingBox()
     expect((confirmBox?.y ?? 0) + (confirmBox?.height ?? 0)).toBeLessThanOrEqual(clarifyBar?.y ?? 0)
