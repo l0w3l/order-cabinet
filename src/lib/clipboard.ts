@@ -12,20 +12,31 @@ export async function copyText(text: string): Promise<boolean> {
     // Доступ к буферу мог быть запрещён — пробуем запасной способ ниже.
   }
 
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.top = '0'
+  area.style.left = '-9999px'
+  area.style.opacity = '0'
+
   try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.top = '0'
-    area.style.left = '-9999px'
-    area.style.opacity = '0'
     document.body.appendChild(area)
+    area.focus({ preventScroll: true })
     area.select()
-    const copied = typeof document.execCommand === 'function' ? document.execCommand('copy') : false
-    document.body.removeChild(area)
-    return copied
+    try {
+      area.setSelectionRange(0, text.length)
+    } catch {
+      // Некоторые мобильные браузеры не поддерживают setSelectionRange у textarea.
+    }
+    return typeof document.execCommand === 'function' ? document.execCommand('copy') : false
   } catch {
     return false
+  } finally {
+    area.remove()
+    if (previousFocus && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true })
+    }
   }
 }

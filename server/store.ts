@@ -419,6 +419,19 @@ export class OrderStore {
     })
   }
 
+  private assertItemIdMatches(itemId: number, input: unknown): void {
+    if (typeof input !== 'object' || input === null) return
+    const providedId = (input as { id?: unknown }).id
+    if (providedId !== undefined && providedId !== itemId) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Позиция не прошла проверку.', [
+        {
+          path: 'id',
+          message: `id позиции в теле (${String(providedId)}) должен совпадать с id в URL (${itemId})`,
+        },
+      ])
+    }
+  }
+
   replaceItem(
     number: string,
     itemId: number,
@@ -428,6 +441,7 @@ export class OrderStore {
     return this.enqueue(async () => {
       this.assertNumber(number)
       this.assertVersion(expectedVersion)
+      this.assertItemIdMatches(itemId, itemInput)
       const index = this.state.order.items.findIndex((item) => item.id === itemId)
       if (index === -1) {
         throw new ApiError(404, 'ITEM_NOT_FOUND', `Позиция №${itemId} не найдена в заявке №${number}`)
@@ -447,6 +461,7 @@ export class OrderStore {
     return this.enqueue(async () => {
       this.assertNumber(number)
       this.assertVersion(expectedVersion)
+      this.assertItemIdMatches(itemId, patch)
       const index = this.state.order.items.findIndex((item) => item.id === itemId)
       if (index === -1) {
         throw new ApiError(404, 'ITEM_NOT_FOUND', `Позиция №${itemId} не найдена в заявке №${number}`)

@@ -101,15 +101,16 @@ export default function App() {
   useEffect(() => {
     if (!isLiveMode || !liveOrder) return
     const version = liveOrder.meta.version
-    const total = liveOrder.summary.totalKopecks
+    const total = liveOrder.summary.matchedCount > 0 ? liveOrder.summary.totalKopecks : null
     const previousVersion = liveVersionRef.current
     const previousTotal = liveTotalRef.current
     liveVersionRef.current = version
     liveTotalRef.current = total
     if (previousVersion === null || previousVersion === version) return
+    const totalText = (value: number | null) => (value === null ? 'не рассчитан' : formatRub(value))
     const totalPart =
-      previousTotal !== null && previousTotal !== total
-        ? ` · итог ${formatRub(previousTotal)} → ${formatRub(total)}`
+      previousTotal !== total
+        ? ` · итог ${totalText(previousTotal)} → ${totalText(total)}`
         : ''
     setToast(`Заявка обновлена из CRM · версия ${version}${totalPart}.`)
   }, [isLiveMode, liveOrder])

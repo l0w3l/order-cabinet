@@ -38,14 +38,28 @@ export function ScenarioDialog({
   onNotify,
 }: ScenarioDialogProps) {
   const ref = useModalDialog(open)
-  const [copied, setCopied] = useState(false)
+  const [copiedScenario, setCopiedScenario] = useState<ScenarioId | null>(null)
+  const copied = copiedScenario === current
+  if (copiedScenario !== null && copiedScenario !== current) {
+    setCopiedScenario(null)
+  }
+
+  const handleSelect = (id: ScenarioId) => {
+    setCopiedScenario(null)
+    onSelect(id)
+  }
+
+  const handleClose = () => {
+    setCopiedScenario(null)
+    onClose()
+  }
 
   const copyLink = async () => {
     const url = new URL(window.location.href)
     url.searchParams.set('scenario', current)
     const ok = await copyText(url.toString())
     if (ok) {
-      setCopied(true)
+      setCopiedScenario(current)
       onNotify?.('Ссылка на состояние скопирована')
     } else {
       onNotify?.('Не удалось скопировать ссылку — скопируйте адрес из строки браузера')
@@ -58,9 +72,9 @@ export function ScenarioDialog({
       className={styles.dialog}
       tabIndex={-1}
       aria-labelledby="scenario-dialog-title"
-      onClose={onClose}
+      onClose={handleClose}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) handleClose()
       }}
       data-testid="scenario-dialog"
     >
@@ -72,7 +86,7 @@ export function ScenarioDialog({
               Сценарии демо
             </h2>
           </div>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="Закрыть">
+          <button type="button" className={styles.close} onClick={handleClose} aria-label="Закрыть">
             <X size={20} aria-hidden="true" />
           </button>
         </div>
@@ -91,7 +105,7 @@ export function ScenarioDialog({
                 key={point.id}
                 type="button"
                 className={cx(styles.quickButton, active && styles.quickActive)}
-                onClick={() => onSelect(point.id)}
+                onClick={() => handleSelect(point.id)}
                 aria-current={active ? 'true' : undefined}
                 data-testid={`checkpoint-${point.id}`}
               >
@@ -118,7 +132,7 @@ export function ScenarioDialog({
                   step={index + 1}
                   stepTotal={mainIds.length}
                   current={current}
-                  onSelect={onSelect}
+                  onSelect={handleSelect}
                 />
               ))}
             </div>
@@ -128,7 +142,7 @@ export function ScenarioDialog({
             <h3 className={styles.groupTitle}>Особый случай</h3>
             <div className={styles.options}>
               {specialIds.map((id) => (
-                <ScenarioOption key={id} id={id} current={current} onSelect={onSelect} />
+                <ScenarioOption key={id} id={id} current={current} onSelect={handleSelect} />
               ))}
             </div>
           </div>

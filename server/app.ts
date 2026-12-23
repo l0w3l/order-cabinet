@@ -456,7 +456,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         tags: ['Позиции'],
         summary: 'Полностью заменить позицию',
         description:
-          'Заменяет данные позиции с указанным `itemId` (сам `id` берётся из URL и в теле не передаётся). Удобно для «подбора» позиции: перевести `pending` в `matched` и заполнить товар поставщика, цену и срок. **Требует Basic-аутентификацию.**',
+          'Заменяет данные позиции с указанным `itemId` (`id` берётся из URL; в теле его можно не передавать или передать совпадающим с URL). Удобно для «подбора» позиции: перевести `pending` в `matched` и заполнить товар поставщика, цену и срок. **Требует Basic-аутентификацию.**',
         security: auth,
         params: ItemParamsSchema,
         body: OrderItemInputSchema,
@@ -548,12 +548,35 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
 
     if (fastifyError.validation) {
-      const mapped = fastifyError.validation.map((issue) => {
-        const params = issue.params as { missingProperty?: string; additionalProperty?: string } | undefined
-        const key = params?.additionalProperty ?? params?.missingProperty
-        const basePath = (issue.instancePath ?? '').replace(/^\//, '').replace(/\//g, '.')
-        const path = key ? (basePath ? `${basePath}.${key}` : key) : basePath
-        return { path, message: issue.message ?? 'Некорректное значение' }
+      const toPath = (instancePath: string | undefined): string =>
+        (instancePath ?? '')
+          .split('/')
+          .filter(Boolean)
+          .reduce((acc, part) => {
+            if (/^\d+$/.test(part)) return `${acc}[${part}]`
+            return acc ? `${acc}.${part}` : part
+          }, '')
+      const mapped = fastifyError.validation.flatMap((issue) => {
+        const params = issue.params as
+          | {
+              missingProperty?: string
+              additionalProperty?: string
+              additionalProperties?: string[]
+              requiredProperties?: string[]
+            }
+          | undefined
+        const basePath = toPath(issue.instancePath)
+        const keys = [
+          ...(params?.additionalProperties ?? []),
+          ...(params?.additionalProperty ? [params.additionalProperty] : []),
+          ...(params?.requiredProperties ?? []),
+          ...(params?.missingProperty ? [params.missingProperty] : []),
+        ]
+        const message = issue.message ?? 'Некорректное значение'
+        if (keys.length > 0) {
+          return keys.map((key) => ({ path: basePath ? `${basePath}.${key}` : key, message }))
+        }
+        return [{ path: basePath, message }]
       })
       const extraPaths = mapped
         .filter((issue) => issue.message === 'schema is false' && issue.path)

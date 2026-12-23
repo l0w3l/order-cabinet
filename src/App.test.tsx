@@ -142,6 +142,14 @@ describe('Кабинет покупателя: базовый сценарий',
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
     expect(String(writeText.mock.calls[1]?.[0])).toContain('?scenario=received')
     expect(screen.getByTestId('toast')).toHaveTextContent('Ссылка на состояние скопирована')
+
+    // После закрытия и повторного открытия диалога подпись кнопки снова обычная
+    await user.click(screen.getByTestId('checkpoint-offer_ready'))
+    await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
+    expect(within(screen.getByTestId('scenario-dialog')).getByTestId('copy-scenario-link')).toHaveTextContent(
+      'Скопировать ссылку',
+    )
   })
 
   it('откатывается к базовому сценарию при неизвестном значении в URL', () => {
@@ -600,6 +608,37 @@ describe('Режим стенда: заявка из API', () => {
       const toast = screen.getByTestId('toast')
       expect(toast).toHaveTextContent('Заявка обновлена из CRM · версия 2')
       expect(plain(toast.textContent)).toContain('итог 131 786 ₽ → 139 786 ₽')
+
+      // Заявка без подобранных позиций: в тосте не должно быть «итог → 0 ₽»
+      const pendingOnly = structuredClone(updated)
+      pendingOnly.meta.version = 3
+      pendingOnly.meta.updatedAt = '2026-12-23T10:10:00.000Z'
+      pendingOnly.order.items = pendingOnly.order.items.map((item) => ({
+        ...item,
+        status: 'pending' as const,
+        supplierName: null,
+        supplierSku: null,
+        unitPriceKopecks: null,
+        lineTotalKopecks: null,
+        shippingEta: null,
+      }))
+      pendingOnly.summary = {
+        ...pendingOnly.summary,
+        matchedCount: 0,
+        pendingCount: 10,
+        totalKopecks: 0,
+        totalFinal: false,
+      }
+      fetchSpy.mockResolvedValue(jsonResponse(pendingOnly))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      const nextToast = screen.getByTestId('toast')
+      expect(nextToast).toHaveTextContent('Заявка обновлена из CRM · версия 3')
+      expect(plain(nextToast.textContent)).toContain('итог 139 786 ₽ → не рассчитан')
     } finally {
       vi.useRealTimers()
     }

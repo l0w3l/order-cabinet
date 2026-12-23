@@ -694,6 +694,55 @@ describe('OpenAPI / Swagger', () => {
     expect(body.error.details?.every((issue) => issue.path !== '')).toBe(true)
   })
 
+  it('400: путь к лишнему полю во вложенном объекте указывается точно', async () => {
+    const payerResponse = await app.inject({
+      method: 'PATCH',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH },
+      payload: { payer: { name: 'ООО «Ромашка»', foo: 1 } },
+    })
+    expect(payerResponse.statusCode).toBe(400)
+    const payerDetails = (payerResponse.json() as ErrorBody).error.details ?? []
+    expect(payerDetails.some((issue) => issue.path === 'payer.foo')).toBe(true)
+
+    const order = (await getOrder()).order
+    const withExtra = {
+      ...order,
+      items: order.items.map((item, index) => (index === 0 ? { ...item, extra: true } : item)),
+    }
+    const itemResponse = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH },
+      payload: withExtra,
+    })
+    expect(itemResponse.statusCode).toBe(400)
+    const itemDetails = (itemResponse.json() as ErrorBody).error.details ?? []
+    expect(itemDetails.some((issue) => issue.path === 'items[0].extra')).toBe(true)
+  })
+
+  it('422: id позиции в теле должен совпадать с id в URL', async () => {
+    const order = (await getOrder()).order
+    const first = order.items.find((item) => item.id === 1)!
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933/items/1',
+      headers: { authorization: AUTH },
+      payload: { ...first, id: 999 },
+    })
+    expect(put.statusCode).toBe(422)
+    expect((put.json() as ErrorBody).error.details?.some((issue) => issue.path === 'id')).toBe(true)
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: '/api/orders/853933/items/10',
+      headers: { authorization: AUTH },
+      payload: { id: 1, status: 'pending' },
+    })
+    expect(patch.statusCode).toBe(422)
+    expect((patch.json() as ErrorBody).error.details?.some((issue) => issue.path === 'id')).toBe(true)
+  })
+
   it('PUT/PATCH позиции принимают полный объект позиции из GET (с id)', async () => {
     const order = (await getOrder()).order
     const first = order.items.find((item) => item.id === 1)!
