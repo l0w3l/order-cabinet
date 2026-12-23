@@ -1,0 +1,51 @@
+.bar {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 35;
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 255, 255, 0.94);
+    border-top: 1px solid var(--line-strong);
+    box-shadow: 0 -10px 34px rgba(24, 33, 29, 0.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(14px) saturate(1.15);
+  }
+
+  .inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px;
+  }
+
+  .total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+  }
+
+  .totalLabel {
+    font-size: 0.72rem;
+    font-weight: 550;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .totalValue {
+    margin-top: 2px;
+    font-size: 1.18rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+}

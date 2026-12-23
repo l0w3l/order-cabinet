@@ -1,0 +1,71 @@
+:root {
+  color-scheme: light;
+
+  --font-sans:
+    'Golos Text Variable', 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, Arial,
+    sans-serif;
+
+  /* Поверхности и фон */
+  --bg: #f3f1ea;
+  --surface: #ffffff;
+  --surface-soft: #faf9f5;
+  --surface-warm: #f6f2e9;
+  --surface-sunken: #efede5;
+
+  /* Текст */
+  --ink: #18211d;
+  --ink-soft: #3e4b45;
+  --muted: #5a6660;
+  --muted-2: #5f6b65;
+
+  /* Линии */
+  --line: #e5e1d6;
+  --line-strong: #d2cdbf;
+
+  /* Тёмно-зелёная гамма (герой, футер, акценты) */
+  --forest-950: #0a241b;
+  --forest-900: #0e2e24;
+  --forest-800: #123a2c;
+  --forest-700: #155e46;
+  --forest-600: #1a7356;
+  --forest-100: #dff0e8;
+  --forest-50: #eff7f3;
+  --mint: #8fe0bd;
+  --mint-bright: #a9ecd0;
+
+  /* Янтарная гамма (ожидание, требуется действие) */
+  --amber-800: #6f3c08;
+  --amber-700: #8a4b0b;
+  --amber-600: #a85f12;
+  --amber-300: #e9b96a;
+  --amber-200: #f0d7aa;
+  --amber-100: #fbeed8;
+  --amber-50: #fdf7ec;
+  --gold: #f4c56a;
+  --gold-soft: #f8d58f;
+
+  /* Зелёный для успешных статусов на светлом */
+  --green-700: #17694a;
+  --green-100: #def2e7;
+
+  /* Радиусы */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+
+  /* Тени */
+  --shadow-xs: 0 1px 2px rgba(24, 33, 29, 0.05);
+  --shadow-sm: 0 1px 2px rgba(24, 33, 29, 0.04), 0 4px 14px rgba(24, 33, 29, 0.04);
+  --shadow-md: 0 2px 4px rgba(24, 33, 29, 0.04), 0 16px 40px rgba(24, 33, 29, 0.08);
+  --shadow-lg: 0 28px 70px rgba(10, 36, 27, 0.24);
+
+  /* Фокус */
+  --focus: #1f7a5c;
+  --focus-on-dark: #ffd78f;
+
+  /* Сетка */
+  --container-width: 1180px;
+  --gutter: clamp(16px, 3.2vw, 32px);
+}

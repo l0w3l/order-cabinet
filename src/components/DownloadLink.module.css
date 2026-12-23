@@ -1,0 +1,94 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  font-size: 0.94rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.link:hover {
+  transform: translateY(-1px);
+}
+
+.link:active {
+  transform: translateY(0);
+}
+
+.primary {
+  color: #fff;
+  background: var(--forest-700);
+  box-shadow: 0 1px 2px rgba(14, 46, 36, 0.2), 0 8px 18px rgba(21, 94, 70, 0.18);
+}
+
+.primary:hover {
+  background: var(--forest-600);
+}
+
+.outline {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.outline:hover {
+  border-color: var(--forest-600);
+}
+
+.bar {
+  min-height: 46px;
+  padding: 0 16px;
+  color: #fff;
+  background: var(--forest-700);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.bar:hover {
+  background: var(--forest-600);
+}
+
+.onDark {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.onDark:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.onGold {
+  min-height: 46px;
+  padding: 0 18px;
+  color: #2a1c05;
+  background: transparent;
+  border-color: rgba(43, 29, 5, 0.28);
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+.onGold:hover {
+  background: rgba(43, 29, 5, 0.08);
+}
+
+.onGold:focus-visible {
+  outline-color: #1b1203;
+}
+
+.block {
+  width: 100%;
+}

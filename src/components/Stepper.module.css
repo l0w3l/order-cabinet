@@ -1,0 +1,118 @@
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  text-align: center;
+}
+
+/* Линия, соединяющая шаг с предыдущим */
+.step::before {
+  position: absolute;
+  top: 14px;
+  right: calc(50% + 21px);
+  left: calc(-50% + 21px);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+  content: '';
+}
+
+.step:first-child::before {
+  display: none;
+}
+
+.done::before,
+.current::before {
+  background: rgba(143, 224, 189, 0.72);
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.done .marker {
+  color: var(--forest-900);
+  background: var(--mint);
+}
+
+.current .marker {
+  color: var(--forest-900);
+  background: #fff;
+  font-weight: 750;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+
+.upcoming .marker {
+  color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+.label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.done .label {
+  color: rgba(255, 255, 255, 0.76);
+}
+
+.current .label {
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .stepper {
+    grid-template-columns: 1fr;
+  }
+
+  .step {
+    flex-direction: row;
+    gap: 12px;
+    padding-block: 5px;
+    text-align: left;
+  }
+
+  .step::before {
+    top: -5px;
+    left: 11px;
+    width: 2px;
+    height: 10px;
+    right: auto;
+  }
+
+  .marker {
+    width: 24px;
+    height: 24px;
+    font-size: 0.74rem;
+  }
+
+  .current .marker {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+  }
+
+  .label {
+    font-size: 0.87rem;
+  }
+}

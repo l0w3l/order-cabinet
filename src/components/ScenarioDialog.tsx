@@ -1,0 +1,135 @@
+import { Check, X } from 'lucide-react'
+import {
+  DEFAULT_SCENARIO,
+  SCENARIOS,
+  SCENARIO_ORDER,
+  type ScenarioId,
+} from '../domain/scenarios'
+import { useModalDialog } from '../hooks/useModalDialog'
+import { cx } from '../lib/cx'
+import styles from './ScenarioDialog.module.css'
+
+interface ScenarioDialogProps {
+  open: boolean
+  current: ScenarioId
+  onSelect: (id: ScenarioId) => void
+  onClose: () => void
+}
+
+const mainIds = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'main')
+const specialIds = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'special')
+
+/** Переключатель демо-сценариев: позволяет оценить, как меняется интерфейс. */
+export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDialogProps) {
+  const ref = useModalDialog(open)
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      aria-labelledby="scenario-dialog-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+      data-testid="scenario-dialog"
+    >
+      <div className={styles.sheet}>
+        <div className={styles.head}>
+          <div>
+            <p className={styles.eyebrow}>Учебный прототип</p>
+            <h2 id="scenario-dialog-title" className={styles.title}>
+              Сценарии демо
+            </h2>
+          </div>
+          <button type="button" className={styles.close} onClick={onClose} aria-label="Закрыть">
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        <p className={styles.lead}>
+          Выберите состояние заявки — страница сразу покажет, как меняются статус, итог, счёт и
+          действия покупателя. В реальном процессе переходы происходят после работы менеджера или
+          оплаты.
+        </p>
+
+        <div className={styles.groups}>
+          <div>
+            <h3 className={styles.groupTitle}>Обработка заявки: основная цепочка</h3>
+            <div className={styles.options}>
+              {mainIds.map((id, index) => (
+                <ScenarioOption
+                  key={id}
+                  id={id}
+                  step={index + 1}
+                  stepTotal={mainIds.length}
+                  current={current}
+                  onSelect={onSelect}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupTitle}>Особый случай</h3>
+            <div className={styles.options}>
+              {specialIds.map((id) => (
+                <ScenarioOption key={id} id={id} current={current} onSelect={onSelect} />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <p className={styles.foot}>
+          Выбранное состояние сохраняется в адресе страницы — ссылкой на любой сценарий можно
+          поделиться.
+        </p>
+      </div>
+    </dialog>
+  )
+}
+
+interface ScenarioOptionProps {
+  id: ScenarioId
+  current: ScenarioId
+  onSelect: (id: ScenarioId) => void
+  step?: number
+  stepTotal?: number
+}
+
+function ScenarioOption({ id, current, onSelect, step, stepTotal }: ScenarioOptionProps) {
+  const definition = SCENARIOS[id]
+  const active = id === current
+
+  return (
+    <button
+      type="button"
+      className={cx(styles.option, active && styles.optionActive)}
+      onClick={() => onSelect(id)}
+      aria-current={active ? 'true' : undefined}
+      data-scenario-option={id}
+      data-testid={`scenario-option-${id}`}
+    >
+      <span className={styles.radio} aria-hidden="true">
+        {active && <Check size={13} strokeWidth={3.2} />}
+      </span>
+      <span className={styles.optionBody}>
+        <span className={styles.optionTop}>
+          <span className={styles.optionLabel}>{definition.menuLabel}</span>
+          {step && stepTotal ? (
+            <span className={styles.tagStep}>
+              Шаг {step} из {stepTotal}
+            </span>
+          ) : (
+            <span className={styles.tagStep}>Ответ покупателя</span>
+          )}
+          {id === DEFAULT_SCENARIO && <span className={styles.tagBase}>Базовый сценарий</span>}
+          {definition.content.action.required && (
+            <span className={styles.tagAction}>Нужно действие</span>
+          )}
+        </span>
+        <span className={styles.optionNote}>{definition.menuNote}</span>
+      </span>
+    </button>
+  )
+}
