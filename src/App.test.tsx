@@ -45,6 +45,35 @@ describe('Кабинет покупателя: базовый сценарий',
 
     // Действие покупателя не требуется, кнопки оплаты нет
     expect(screen.queryByTestId('primary-action')).not.toBeInTheDocument()
+
+    // Шкала оплаты показывает текущее состояние отдельно от этапов обработки
+    const rail = screen.getByTestId('payment-rail')
+    expect(within(rail).getByTestId('payment-rail-preliminary_unpaid')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    expect(within(rail).getByTestId('payment-rail-awaiting_payment')).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
+  it('фильтр «Требуют внимания» оставляет только позицию, которая ждёт подбора', async () => {
+    const user = userEvent.setup()
+    openAt()
+
+    expect(screen.getAllByTestId('item-matched')).toHaveLength(9)
+    const attention = screen.getByTestId('items-filter-attention')
+    await user.click(attention)
+
+    expect(attention).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryAllByTestId('item-matched')).toHaveLength(0)
+    expect(screen.getAllByTestId('item-pending')).toHaveLength(1)
+    expect(screen.getByTestId('items-filter-hint')).toHaveTextContent('Показаны позиции, которые ждут подбора или подтверждения')
+    expect(screen.getByTestId('order-total')).toHaveTextContent('131 786 ₽')
+
+    await user.click(screen.getByTestId('items-filter-all'))
+    expect(screen.getAllByTestId('item-matched')).toHaveLength(9)
+    expect(screen.queryByTestId('items-filter-hint')).not.toBeInTheDocument()
   })
 
   it('даёт рабочую ссылку на приложенный PDF-счёт', () => {
@@ -137,7 +166,9 @@ describe('Переключение сценариев', () => {
     expect(screen.getAllByTestId('item-matched')).toHaveLength(10)
     expect(screen.queryByTestId('item-pending')).not.toBeInTheDocument()
     expect(screen.getByTestId('payment-status')).toHaveTextContent('Ожидает оплаты')
+    expect(screen.getByTestId('payment-rail-awaiting_payment')).toHaveAttribute('aria-current', 'step')
     expect(screen.getByTestId('primary-action')).toHaveTextContent('Оплатить счёт')
+    expect(screen.getByTestId('invoice-pay')).toHaveTextContent('Оплатить счёт № DEMO-853933')
     expect(window.location.search).toBe('?scenario=offer_ready')
 
     const links = downloadLinks()
@@ -163,6 +194,30 @@ describe('Переключение сценариев', () => {
     cleanup()
     openAt('?scenario=delivered')
     expect(screen.getByTestId('status-eyebrow')).toHaveTextContent('Заявка завершена')
+  })
+
+  it('контрольные точки в диалоге сразу переключают на ключевые состояния', async () => {
+    const user = userEvent.setup()
+    openAt()
+
+    await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
+    const dialog = screen.getByTestId('scenario-dialog')
+    expect(within(dialog).getByTestId('checkpoint-received')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('checkpoint-clarification')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('checkpoint-offer_ready')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByTestId('checkpoint-clarification'))
+    expect(dialog).not.toHaveAttribute('open')
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Нужно ваше уточнение')
+    expect(window.location.search).toBe('?scenario=clarification')
+
+    // Повторное открытие диалога через «Все состояния» доступно из демо-дока
+    await user.click(screen.getByTestId('open-scenarios'))
+    await user.click(within(screen.getByTestId('demo-player')).getByRole('button', { name: 'Все состояния' }))
+    await user.click(within(screen.getByTestId('scenario-dialog')).getByTestId('checkpoint-offer_ready'))
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')
+    expect(window.location.search).toBe('?scenario=offer_ready')
   })
 
   it('закрывает диалог сценариев кнопкой «Закрыть»', async () => {

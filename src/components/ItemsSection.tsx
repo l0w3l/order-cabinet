@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, Clock, CornerDownRight, Hourglass, Truck } from 'lucide-react'
 import { formatQuantity, formatRub } from '../domain/money'
 import type { OrderItemView, OrderView, ProposedOfferView } from '../domain/orderView'
@@ -17,6 +17,17 @@ export function ItemsSection({ view }: ItemsSectionProps) {
   const hasPending = view.pendingCount > 0
   // Все ожидающие позиции уже имеют найденный вариант и ждут только подтверждения покупателя
   const allPendingProposed = hasPending && view.pendingItems.every((item) => item.proposedOffer !== null)
+  const canFocus = hasPending && hasMatched
+  const [focusOnly, setFocusOnly] = useState(false)
+  const [focusScenario, setFocusScenario] = useState(view.scenarioId)
+
+  // При смене сценария сбрасываем фильтр, не вызывая лишний эффект.
+  if (focusScenario !== view.scenarioId) {
+    setFocusScenario(view.scenarioId)
+    setFocusOnly(false)
+  }
+
+  const hideMatched = focusOnly && canFocus
 
   return (
     <section ref={ref} className={cx(styles.section, revealed && styles.revealed)} id="items" aria-labelledby="items-title">
@@ -31,6 +42,36 @@ export function ItemsSection({ view }: ItemsSectionProps) {
           {view.itemsSummary}
         </p>
       </div>
+
+      {canFocus && (
+        <div className={styles.filterRow} role="group" aria-label="Какие позиции показать">
+          <button
+            type="button"
+            className={cx(styles.filterButton, !focusOnly && styles.filterActive)}
+            aria-pressed={!focusOnly}
+            onClick={() => setFocusOnly(false)}
+            data-testid="items-filter-all"
+          >
+            Все позиции <span className="num">{view.totalCount}</span>
+          </button>
+          <button
+            type="button"
+            className={cx(styles.filterButton, focusOnly && styles.filterActive)}
+            aria-pressed={focusOnly}
+            onClick={() => setFocusOnly(true)}
+            data-testid="items-filter-attention"
+          >
+            Требуют внимания <span className="num">{view.pendingCount}</span>
+          </button>
+        </div>
+      )}
+
+      {hideMatched && (
+        <p className={styles.filterHint} role="status" data-testid="items-filter-hint">
+          Показаны позиции, которые ждут подбора или подтверждения. Остальные {view.matchedCount}{' '}
+          уже подобраны и входят в итог.
+        </p>
+      )}
 
       {hasPending && (
         <div className={cx(styles.group, styles.pendingGroup)} data-testid="pending-group">
@@ -68,7 +109,7 @@ export function ItemsSection({ view }: ItemsSectionProps) {
         </div>
       )}
 
-      {hasMatched && (
+      {hasMatched && !hideMatched && (
         <div className={styles.group} data-testid="matched-group">
           <div className={styles.groupHead}>
             <div className={styles.groupTitleRow}>

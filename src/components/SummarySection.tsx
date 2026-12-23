@@ -1,6 +1,7 @@
 import { CreditCard, FileText, ReceiptText, Wallet } from 'lucide-react'
 import { formatRub, pluralRu } from '../domain/money'
-import type { OrderView, Tone } from '../domain/orderView'
+import { PAYMENT_VIEWS, type OrderView, type Tone } from '../domain/orderView'
+import type { PaymentState } from '../domain/scenarios'
 import { cx } from '../lib/cx'
 import { DownloadLink } from './DownloadLink'
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber'
@@ -17,6 +18,13 @@ const PAYMENT_CHIP: Record<Tone, string> = {
   amber: 'chipAmber',
   green: 'chipGreen',
 }
+
+const PAYMENT_RAIL: ReadonlyArray<{ state: PaymentState; label: string }> = [
+  { state: 'not_billed', label: 'Не выставлен' },
+  { state: 'preliminary_unpaid', label: 'Предварительный' },
+  { state: 'awaiting_payment', label: 'Ожидает оплаты' },
+  { state: 'paid', label: 'Оплачен' },
+]
 
 /** Две ключевые карточки покупателя: итог по заявке и счёт с оплатой. */
 export function SummarySection({ view, onPay }: SummarySectionProps) {
@@ -191,6 +199,7 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
             {invoice.payment.label}
           </span>
         </div>
+        <PaymentRail state={invoice.payment.state} />
         <p className={styles.paymentNote}>{invoice.payment.note}</p>
         {invoice.payment.state === 'awaiting_payment' && (
           <button type="button" className={styles.payButton} onClick={onPay} data-testid="invoice-pay">
@@ -200,6 +209,35 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
         )}
       </div>
     </section>
+  )
+}
+
+function PaymentRail({ state }: { state: PaymentState }) {
+  const currentIndex = PAYMENT_RAIL.findIndex((step) => step.state === state)
+
+  return (
+    <ol className={styles.paymentRail} aria-label="Шкала оплаты" data-testid="payment-rail">
+      {PAYMENT_RAIL.map((step, index) => {
+        const active = index === currentIndex
+        const done = index < currentIndex
+        return (
+          <li
+            key={step.state}
+            className={cx(styles.railStep, active && styles.railActive, done && styles.railDone)}
+            data-tone={
+              step.state === 'preliminary_unpaid'
+                ? 'info'
+                : PAYMENT_VIEWS[step.state].tone
+            }
+            aria-current={active ? 'step' : undefined}
+            data-testid={`payment-rail-${step.state}`}
+          >
+            <span className={styles.railBar} aria-hidden="true" />
+            <span className={styles.railLabel}>{step.label}</span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 

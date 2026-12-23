@@ -51,6 +51,63 @@
   margin-top: 24px;
 }
 
+.filterRow {
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-xs);
+}
+
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.filterButton:hover {
+  background: var(--surface-soft);
+}
+
+.filterButton .num {
+  font-size: 0.74rem;
+  opacity: 0.75;
+}
+
+.filterActive {
+  color: #fff;
+  background: var(--forest-700);
+}
+
+.filterActive:hover {
+  background: var(--forest-700);
+}
+
+.filterActive .num {
+  opacity: 0.85;
+}
+
+.filterHint {
+  margin: -4px 0 14px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .groupHead {
   display: flex;
   flex-direction: column;
@@ -519,5 +576,17 @@
 
   .summary {
     border-radius: 14px;
+  }
+
+  .filterRow {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  .filterButton {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 9px;
+    font-size: 0.77rem;
   }
 }

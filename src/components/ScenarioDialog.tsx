@@ -19,6 +19,13 @@ interface ScenarioDialogProps {
 const mainIds = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'main')
 const specialIds = SCENARIO_ORDER.filter((id) => SCENARIOS[id].group === 'special')
 
+/** Три контрольные точки для быстрого показа проверяющему. */
+const QUICK_POINTS: ReadonlyArray<{ id: ScenarioId; title: string; note: string }> = [
+  { id: 'received', title: 'Как всё начинается', note: '0 из 10, счёта нет' },
+  { id: 'clarification', title: 'Главное решение', note: 'вариант по позиции 10' },
+  { id: 'offer_ready', title: 'Готово к оплате', note: '10 из 10 · 136 766 ₽' },
+]
+
 /** Переключатель демо-сценариев: позволяет оценить, как меняется интерфейс. */
 export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDialogProps) {
   const ref = useModalDialog(open)
@@ -53,6 +60,30 @@ export function ScenarioDialog({ open, current, onSelect, onClose }: ScenarioDia
           действия покупателя. В реальном процессе переходы происходят после работы менеджера или
           оплаты.
         </p>
+
+        <div className={styles.quick} aria-label="С чего начать показ">
+          {QUICK_POINTS.map((point, index) => {
+            const active = point.id === current
+            return (
+              <button
+                key={point.id}
+                type="button"
+                className={cx(styles.quickButton, active && styles.quickActive)}
+                onClick={() => onSelect(point.id)}
+                aria-current={active ? 'true' : undefined}
+                data-testid={`checkpoint-${point.id}`}
+              >
+                <span className={styles.quickIndex} aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className={styles.quickText}>
+                  <strong>{point.title}</strong>
+                  <small>{point.note}</small>
+                </span>
+              </button>
+            )
+          })}
+        </div>
 
         <div className={styles.groups}>
           <div>

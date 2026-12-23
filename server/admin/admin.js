@@ -902,12 +902,23 @@ function addItem() {
 }
 
 function deleteItem(index) {
+  const item = state.draft?.items?.[index]
+  if (!item) return
+  const label = item.clientName ? `№ ${item.id} «${item.clientName}»` : `№ ${item.id}`
+  const confirmed = window.confirm(
+    `Удалить позицию ${label} из черновика? Изменение применится только после нажатия «Сохранить изменения».`,
+  )
+  if (!confirmed) return
   state.draft.items.splice(index, 1)
   state.errors = []
   renderErrors()
   renderForm()
   renderSummary()
   updateDirty()
+  const deleteButtons = $$('[data-testid="delete-item"]')
+  const nextFocus =
+    deleteButtons[Math.min(index, deleteButtons.length - 1)] ?? $('[data-testid="add-item"]')
+  nextFocus?.focus({ preventScroll: true })
 }
 
 /* ---------------------------- Обработчики -------------------------------- */

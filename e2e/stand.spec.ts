@@ -282,7 +282,21 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
     await expect(cards).toHaveCount(11)
     const lastCard = cards.last()
     await expect(lastCard.locator('.pos')).toHaveText('№ 11')
-    await lastCard.locator('input[data-field="clientName"]').fill('Хомут нейлоновый 200 мм')
+
+    // Удаление из черновика спрашивает подтверждение: отмена сохраняет позицию
+    page.once('dialog', (dialog) => void dialog.dismiss())
+    await lastCard.getByTestId('delete-item').click()
+    await expect(page.getByTestId('item-card')).toHaveCount(11)
+    page.once('dialog', (dialog) => void dialog.accept())
+    await lastCard.getByTestId('delete-item').click()
+    await expect(page.getByTestId('item-card')).toHaveCount(10)
+
+    // Добавляем заново и заполняем
+    await page.getByTestId('add-item').click()
+    await expect(page.getByTestId('item-card')).toHaveCount(11)
+    const newCard = page.getByTestId('item-card').last()
+    await expect(newCard.locator('.pos')).toHaveText('№ 11')
+    await newCard.locator('input[data-field="clientName"]').fill('Хомут нейлоновый 200 мм')
     await expect(page.getByTestId('draft-total')).toHaveText('131 786,00 ₽')
 
     // Меняем реквизиты и сохраняем

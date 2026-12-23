@@ -410,8 +410,68 @@
   color: var(--ink);
 }
 
+.paymentRail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.railStep {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 550;
+  line-height: 1.25;
+  color: var(--muted-2);
+}
+
+.railBar {
+  display: block;
+  height: 4px;
+  background: var(--surface-sunken);
+  border-radius: 999px;
+}
+
+.railDone {
+  color: var(--ink-soft);
+}
+
+.railDone .railBar {
+  background: var(--forest-600);
+}
+
+.railActive {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.railActive .railBar {
+  background: var(--forest-600);
+}
+
+.railActive[data-tone='amber'] .railBar {
+  background: var(--amber-600);
+}
+
+.railActive[data-tone='green'] .railBar {
+  background: var(--green-700);
+}
+
+.railActive[data-tone='neutral'] .railBar {
+  background: var(--muted-2);
+}
+
+.railLabel {
+  overflow-wrap: anywhere;
+}
+
 .paymentNote {
-  margin-top: 7px;
+  margin-top: 10px;
   font-size: 0.86rem;
   line-height: 1.48;
   color: var(--muted);
@@ -440,6 +500,17 @@
 .payButton:hover {
   background: var(--forest-50);
   border-color: var(--forest-600);
+}
+
+@media (max-width: 560px) {
+  .paymentRail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+
+  .railStep {
+    font-size: 0.72rem;
+  }
 }
 
 @media (max-width: 860px) {

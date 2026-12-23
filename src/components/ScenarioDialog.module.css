@@ -96,6 +96,72 @@
   color: var(--muted);
 }
 
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.quickButton {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 11px;
+  text-align: left;
+  background: var(--forest-50);
+  border: 1px solid var(--forest-100);
+  border-radius: 13px;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.quickButton:hover {
+  background: #e6f4ed;
+  border-color: var(--forest-600);
+}
+
+.quickActive {
+  background: var(--forest-50);
+  border-color: var(--forest-700);
+  box-shadow: inset 0 0 0 1px var(--forest-700);
+}
+
+.quickIndex {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  color: #fff;
+  background: var(--forest-700);
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.quickText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quickText strong {
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.quickText small {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
 .groups {
   display: flex;
   flex-direction: column;
@@ -270,5 +336,28 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 560px) {
+  .quick {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .quickButton {
+    align-items: center;
+    padding: 8px 10px;
+  }
+
+  .quickText {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  .quickText small {
+    margin-top: 0;
   }
 }
