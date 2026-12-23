@@ -148,7 +148,7 @@ test.describe('Демо-сценарии и действия покупател�
     await expect(player).toContainText('Заявка получена')
     await expect(player.getByTestId('demo-play')).toHaveAccessibleName('Пауза демо-тура')
 
-    const matchingUrl = page.waitForURL((url) => url.pathname === '/' && !url.searchParams.has('scenario'))
+    const matchingUrl = page.waitForURL((url) => url.pathname === '/' && url.searchParams.get('scenario') === 'matching')
     await matchingUrl
     await expect(page.getByTestId('status-title')).toHaveText('Подбираем товары')
 
@@ -178,13 +178,15 @@ test.describe('Демо-сценарии и действия покупател�
     await expect(page.getByTestId('status-title')).toHaveText('Ждём вашего решения')
     await expect(page.getByTestId('order-total')).toContainText(RUB_FULL)
 
-    // Возврат к базовому сценарию убирает параметр из адреса
+    // Возврат к базовому сценарию в демо-режиме фиксирует явный параметр matching
+    // (адрес без параметра оставлен для живой заявки из API на стенде)
     await page.getByTestId('open-scenarios').click()
     await page.getByTestId('demo-player').getByRole('button', { name: 'Все состояния' }).click()
     await page.getByTestId('scenario-option-matching').click()
-    await expect(page).not.toHaveURL(/scenario=/)
+    await expect(page).toHaveURL(/\?scenario=matching$/)
     await expect(page.getByTestId('status-title')).toHaveText('Подбираем товары')
     await expect(page.getByTestId('order-total')).toContainText(RUB)
+    await expect(page.locator('#top')).toHaveAttribute('data-live', 'false')
   })
 
   test('диалог сценариев закрывается по Esc и сохраняет первый шаг тура', async ({ page }) => {

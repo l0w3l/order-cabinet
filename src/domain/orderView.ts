@@ -260,7 +260,7 @@ function sumLineTotals(items: OrderItemView[]): number {
   return items.reduce((sum, item) => sum + (item.lineTotalKopecks ?? 0), 0)
 }
 
-function buildItemsSummary(
+export function buildItemsSummary(
   totalCount: number,
   matchedCount: number,
   pendingItems: OrderItemView[],
@@ -293,7 +293,7 @@ function buildItemsSummary(
   return parts.join(' · ')
 }
 
-function buildProgress(matchedCount: number, pendingItems: OrderItemView[]) {
+export function buildProgress(matchedCount: number, pendingItems: OrderItemView[]) {
   const total = matchedCount + pendingItems.length
   const names = pendingItems.map((item) => `«${item.clientName}»`).join(', ')
 

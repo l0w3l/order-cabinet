@@ -1,7 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { baseOrder } from './data/baseOrder'
+import type { ApiOrderResponse } from './domain/liveOrder'
 
 const plain = (value: string | null | undefined) => (value ?? '').replace(/[\u00A0\u202F]/g, ' ')
 
@@ -219,5 +221,235 @@ describe('Действия покупателя в прототипе', () => {
     await user.click(within(dialog).getByTestId('close-manager-dialog'))
     expect(dialog).not.toHaveAttribute('open')
     expect(screen.getByTestId('status-title')).toHaveTextContent('Нужно ваше уточнение')
+  })
+})
+
+
+/* -------------------------------------------------------------------------- */
+/*  Режим стенда: живая заявка из REST API                                    */
+/* -------------------------------------------------------------------------- */
+
+function liveFixture(): ApiOrderResponse {
+  return {
+    order: {
+      number: baseOrder.number,
+      stage: 'matching',
+      paymentState: 'preliminary_unpaid',
+      payer: {
+        name: baseOrder.payer.name,
+        inn: baseOrder.payer.inn,
+        kpp: baseOrder.payer.kpp,
+        address: baseOrder.payer.address,
+        email: baseOrder.payer.email,
+      },
+      items: baseOrder.items.map((item) =>
+        item.status === 'pending'
+          ? {
+              id: item.id,
+              clientName: item.clientName,
+              supplierName: null,
+              supplierSku: null,
+              quantity: item.quantity,
+              unit: item.unit,
+              unitPriceKopecks: null,
+              lineTotalKopecks: null,
+              shippingEta: null,
+              status: 'pending' as const,
+            }
+          : {
+              id: item.id,
+              clientName: item.clientName,
+              supplierName: item.supplierName,
+              supplierSku: item.supplierSku,
+              quantity: item.quantity,
+              unit: item.unit,
+              unitPriceKopecks: item.unitPriceKopecks,
+              lineTotalKopecks: (item.unitPriceKopecks ?? 0) * item.quantity,
+              shippingEta: item.shippingEta,
+              status: 'matched' as const,
+            },
+      ),
+    },
+    summary: {
+      itemsCount: 10,
+      matchedCount: 9,
+      pendingCount: 1,
+      proposedCount: 0,
+      totalKopecks: 13178600,
+      totalFinal: false,
+    },
+    status: {
+      stage: 'matching',
+      stageLabel: 'Подбираем товары',
+      paymentState: 'preliminary_unpaid',
+      paymentLabel: 'Не оплачен',
+      effectiveScenario: 'matching',
+    },
+    invoice: {
+      kind: 'preliminary',
+      number: 'DEMO-853933',
+      title: 'Предварительный счёт',
+      fileUrl: 'invoices/invoice-demo.pdf',
+      fileName: 'invoice-demo.pdf',
+      paymentState: 'preliminary_unpaid',
+      paymentLabel: 'Не оплачен',
+      staticFile: true,
+      note: 'Учебный PDF',
+    },
+    meta: { version: 1, createdAt: '2026-12-23T10:00:00.000Z', updatedAt: '2026-12-23T10:00:00.000Z' },
+  }
+}
+
+function setLiveApi(enabled: boolean) {
+  const target = window as Window & { __ORDER_API_BASE__?: string }
+  if (enabled) target.__ORDER_API_BASE__ = 'api'
+  else delete target.__ORDER_API_BASE__
+}
+
+function mockApi(response: unknown) {
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+    json: async () => response,
+  } as unknown as Response)
+}
+
+describe('Режим стенда: заявка из API', () => {
+  beforeEach(() => setLiveApi(true))
+  afterEach(() => setLiveApi(false))
+
+  it('без ?scenario= загружает живую заявку из API и показывает данные из CRM', async () => {
+    const live = liveFixture()
+    // В CRM подобрали 10-ю позицию по цене 2 000 ₽ (200000 коп.) и перевели заявку к решению
+    const tenth = live.order.items.find((item) => item.id === 10)!
+    tenth.status = 'matched'
+    tenth.supplierName = 'Тройник ПВХ для наружной канализации DN160/110, 45°'
+    tenth.supplierSku = 'DEMO-010'
+    tenth.unitPriceKopecks = 200000
+    tenth.lineTotalKopecks = 800000
+    tenth.shippingEta = '5-7 рабочих дней после оплаты'
+    live.order.stage = 'awaiting_decision'
+    live.order.paymentState = 'awaiting_payment'
+    live.order.payer.name = 'ООО «Ромашка»'
+    live.status = {
+      stage: 'awaiting_decision',
+      stageLabel: 'Ждём вашего решения',
+      paymentState: 'awaiting_payment',
+      paymentLabel: 'Ожидает оплаты',
+      effectiveScenario: 'offer_ready',
+    }
+    live.invoice = {
+      ...live.invoice,
+      kind: 'final',
+      title: 'Счёт на оплату',
+      fileUrl: 'invoices/invoice-demo-853933-unpaid.pdf',
+      fileName: 'invoice-demo-853933-unpaid.pdf',
+      paymentState: 'awaiting_payment',
+      paymentLabel: 'Ожидает оплаты',
+    }
+    live.summary = {
+      itemsCount: 10,
+      matchedCount: 10,
+      pendingCount: 0,
+      proposedCount: 0,
+      totalKopecks: 13978600,
+      totalFinal: true,
+    }
+    const fetchSpy = mockApi(live)
+
+    openAt()
+
+    await waitFor(() => {
+      expect(plain(screen.getByTestId('order-total').textContent)).toBe('139 786 ₽')
+    })
+    expect(fetchSpy).toHaveBeenCalledWith('api/orders/853933', expect.anything())
+    expect(document.getElementById('top')).toHaveAttribute('data-live', 'true')
+    expect(document.getElementById('top')).toHaveAttribute('data-scenario', 'offer_ready')
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')
+    expect(screen.getByTestId('payer-name')).toHaveTextContent('ООО «Ромашка»')
+    expect(screen.getAllByTestId('item-matched')).toHaveLength(10)
+    expect(plain(screen.getByTestId('action-banner').textContent)).toContain('139 786 ₽')
+    expect(downloadLinks()[0]?.getAttribute('href')).toContain('invoices/invoice-demo-853933-unpaid.pdf')
+  })
+
+  it('в live-режиме диалог оплаты не уводит в демо-сценарий, а подсказывает API', async () => {
+    const user = userEvent.setup()
+    const live = liveFixture()
+    const tenth = live.order.items.find((item) => item.id === 10)!
+    tenth.status = 'matched'
+    tenth.supplierName = 'Тройник ПВХ для наружной канализации DN160/110, 45°'
+    tenth.supplierSku = 'DEMO-010'
+    tenth.unitPriceKopecks = 124500
+    tenth.lineTotalKopecks = 498000
+    tenth.shippingEta = '5-7 рабочих дней после оплаты'
+    live.order.stage = 'awaiting_decision'
+    live.order.paymentState = 'awaiting_payment'
+    live.status = { ...live.status, stage: 'awaiting_decision', paymentState: 'awaiting_payment', effectiveScenario: 'offer_ready' }
+    live.invoice = { ...live.invoice, kind: 'final', fileUrl: 'invoices/invoice-demo-853933-unpaid.pdf', fileName: 'invoice-demo-853933-unpaid.pdf' }
+    mockApi(live)
+
+    openAt()
+    await waitFor(() => expect(document.getElementById('top')).toHaveAttribute('data-live', 'true'))
+    await waitFor(() => expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения'))
+
+    await user.click(screen.getByTestId('primary-action'))
+    const dialog = screen.getByTestId('pay-dialog')
+    expect(dialog).toHaveAttribute('open')
+    expect(dialog).toHaveTextContent('PATCH /api/orders/853933')
+    expect(within(dialog).queryByTestId('confirm-demo-payment')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByTestId('close-live-pay-dialog'))
+    expect(dialog).not.toHaveAttribute('open')
+    // Остаёмся в live-режиме на той же заявке, без демо-параметра в адресе
+    expect(window.location.search).toBe('')
+    expect(document.getElementById('top')).toHaveAttribute('data-live', 'true')
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')
+  })
+
+  it('в live-режиме «Подтвердить вариант» показывает подсказку про CRM/API и не меняет данные на демо', async () => {
+    const user = userEvent.setup()
+    const live = liveFixture()
+    const tenth = live.order.items.find((item) => item.id === 10)!
+    tenth.status = 'proposed'
+    tenth.supplierName = 'Тройник ПВХ для наружной канализации DN160/110, 45°'
+    tenth.supplierSku = 'DEMO-010'
+    tenth.unitPriceKopecks = 124500
+    tenth.lineTotalKopecks = 498000
+    tenth.shippingEta = '5-7 рабочих дней после оплаты'
+    live.status = { ...live.status, effectiveScenario: 'clarification' }
+    live.summary = { ...live.summary, pendingCount: 0, proposedCount: 1 }
+    mockApi(live)
+
+    openAt()
+    await waitFor(() => expect(document.getElementById('top')).toHaveAttribute('data-live', 'true'))
+    await waitFor(() => expect(screen.getByTestId('status-title')).toHaveTextContent('Нужно ваше уточнение'))
+    expect(screen.getAllByTestId('item-proposed')).toHaveLength(1)
+    expect(document.getElementById('top')).toHaveAttribute('data-scenario', 'clarification')
+
+    await user.click(screen.getByTestId('primary-action'))
+
+    expect(screen.getByTestId('toast')).toHaveTextContent('CRM или через API')
+    expect(window.location.search).toBe('')
+    expect(document.getElementById('top')).toHaveAttribute('data-live', 'true')
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Нужно ваше уточнение')
+  })
+
+  it('явный ?scenario= игнорирует API и показывает демо-сценарий; логотип ведёт на базовый адрес', async () => {
+    const live = liveFixture()
+    live.order.stage = 'received'
+    live.order.paymentState = 'not_billed'
+    live.status = { ...live.status, stage: 'received', paymentState: 'not_billed', effectiveScenario: 'received' }
+    const fetchSpy = mockApi(live)
+
+    openAt('?scenario=offer_ready')
+
+    expect(screen.getByTestId('status-title')).toHaveTextContent('Ждём вашего решения')
+    expect(plain(screen.getByTestId('order-total').textContent)).toBe('136 766 ₽')
+    expect(document.getElementById('top')).toHaveAttribute('data-live', 'false')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const home = screen.getByRole('link', { name: /Снабком.*к заявке/ })
+    expect(home).toHaveAttribute('href', './')
   })
 })

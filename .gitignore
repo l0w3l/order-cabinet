@@ -32,3 +32,8 @@ materials.zip
 # Local secrets
 .env
 .env.*
+
+# Локальные данные стенда (JSON-хранилище)
+server/data
+.env
+.env.local

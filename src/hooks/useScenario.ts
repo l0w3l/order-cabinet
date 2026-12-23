@@ -25,14 +25,25 @@ function getServerSnapshot(): ScenarioId {
   return DEFAULT_SCENARIO
 }
 
-/** Формирует относительный URL страницы с выбранным сценарием (базовый — без параметра). */
-export function buildScenarioUrl(pathname: string, search: string, hash: string, id: ScenarioId): string {
+/** Есть ли в адресе явный параметр сценария (демо-режим). Без него на стенде грузится живая заявка из API. */
+export function hasScenarioParam(search: string): boolean {
+  return new URLSearchParams(search).has('scenario')
+}
+
+/**
+ * Формирует относительный URL страницы с выбранным сценарием.
+ * Параметр `scenario` теперь выставляется всегда (включая `matching`): отсутствие
+ * параметра означает базовый режим — живые данные API на стенде или базовый
+ * демо-сценарий на статическом хостинге.
+ */
+export function buildScenarioUrl(
+  pathname: string,
+  search: string,
+  hash: string,
+  id: ScenarioId,
+): string {
   const params = new URLSearchParams(search)
-  if (id === DEFAULT_SCENARIO) {
-    params.delete('scenario')
-  } else {
-    params.set('scenario', id)
-  }
+  params.set('scenario', id)
   const query = params.toString()
   return `${pathname}${query ? `?${query}` : ''}${hash}`
 }

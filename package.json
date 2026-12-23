@@ -8,20 +8,30 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.server.json",
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "npm run build && playwright test",
     "invoices:build": "node scripts/generate-invoices.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "api": "tsx server/index.ts",
+    "api:dev": "tsx watch server/index.ts",
+    "stand": "npm run build && tsx server/index.ts"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@fastify/type-provider-typebox": "^6.3.1",
     "@fontsource-variable/golos-text": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
+    "@sinclair/typebox": "^0.34.52",
+    "fastify": "^5.12.10",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

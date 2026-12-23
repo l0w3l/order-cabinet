@@ -124,3 +124,9 @@
     display: none;
   }
 }
+
+.homeLink {
+  flex: none;
+  text-decoration: none;
+  border-radius: 12px;
+}

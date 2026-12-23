@@ -13,6 +13,7 @@ import { StatusHero } from './components/StatusHero'
 import { SummarySection } from './components/SummarySection'
 import { Toast } from './components/Toast'
 import { baseOrder } from './data/baseOrder'
+import { buildOrderViewFromApi } from './domain/liveOrder'
 import { buildOrderView } from './domain/orderView'
 import {
   SCENARIOS,
@@ -20,7 +21,8 @@ import {
   type ActionKind,
   type ScenarioId,
 } from './domain/scenarios'
-import { useScenario } from './hooks/useScenario'
+import { useLiveOrder } from './hooks/useLiveOrder'
+import { hasScenarioParam, useScenario } from './hooks/useScenario'
 import { DemoPlayer } from './components/DemoPlayer'
 
 type DialogKind = 'scenarios' | 'pay' | 'manager' | null
@@ -36,7 +38,19 @@ function prefersReducedMotion(): boolean {
 
 export default function App() {
   const [scenarioId, setScenario] = useScenario()
-  const view = useMemo(() => buildOrderView(baseOrder, scenarioId), [scenarioId])
+
+  // Без ?scenario=… на стенде показываем живую заявку из API, а на статическом
+  // хостинге (GitHub Pages) — встроенный базовый сценарий.
+  const explicitScenario = hasScenarioParam(window.location.search)
+  const liveOrder = useLiveOrder(!explicitScenario)
+  const isLiveMode = !explicitScenario && liveOrder !== null
+
+  const demoView = useMemo(() => buildOrderView(baseOrder, scenarioId), [scenarioId])
+  const liveView = useMemo(
+    () => (isLiveMode && liveOrder ? buildOrderViewFromApi(baseOrder, liveOrder) : null),
+    [isLiveMode, liveOrder],
+  )
+  const view = liveView ?? demoView
 
   const [dialog, setDialog] = useState<DialogKind>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -87,6 +101,13 @@ export default function App() {
         return
       }
       if (kind === 'confirm_clarification') {
+        if (isLiveMode) {
+          // На стенде данные живые: подтверждение меняет заявку через CRM/API, а не демо-переход.
+          setToast(
+            'На стенде подтверждение варианта выполняется в CRM или через API: PATCH /api/orders/853933/items/10 { "status": "matched" }.',
+          )
+          return
+        }
         // В прототипе ответ покупателя сразу приводит к следующему состоянию.
         setScenario('offer_ready')
         setToast(
@@ -95,17 +116,18 @@ export default function App() {
         scrollToTop()
       }
     },
-    [scrollToTop, setScenario],
+    [isLiveMode, scrollToTop, setScenario],
   )
 
   const openPayDialog = useCallback(() => setDialog('pay'), [])
 
   const confirmDemoPayment = useCallback(() => {
     setDialog(null)
+    if (isLiveMode) return
     setScenario(SCENARIO_AFTER_PAYMENT)
     setToast('Демо-режим: показано состояние после оплаты. Реальный платёж не проводился.')
     scrollToTop()
-  }, [scrollToTop, setScenario])
+  }, [isLiveMode, scrollToTop, setScenario])
 
   const closeDialog = useCallback(() => setDialog(null), [])
   const openScenarios = useCallback(() => {
@@ -114,13 +136,13 @@ export default function App() {
   }, [])
 
   return (
-    <div className={styles.app} id="top" data-scenario={scenarioId}>
+    <div className={styles.app} id="top" data-scenario={view.scenarioId} data-live={isLiveMode ? 'true' : 'false'}>
       <a className="skipLink" href="#main-content">
         Перейти к содержанию
       </a>
 
       <Header
-        scenarioLabel={SCENARIOS[scenarioId].menuLabel}
+        scenarioLabel={SCENARIOS[view.scenarioId].menuLabel}
         onStartDemo={startDemo}
         demoOpen={demoOpen}
       />
@@ -149,7 +171,7 @@ export default function App() {
       <DemoPlayer
         key={`${demoOpen ? 'demo-open' : 'demo-closed'}-${demoRun}`}
         open={demoOpen}
-        current={scenarioId}
+        current={view.scenarioId}
         playing={demoPlaying}
         onPlayingChange={setDemoPlaying}
         onSelect={selectScenario}
@@ -171,24 +193,43 @@ export default function App() {
         title="Оплата в прототипе не подключена"
         icon={<CreditCard size={24} />}
         testId="pay-dialog"
-        actions={[
-          {
-            label: 'Показать состояние после оплаты',
-            onClick: confirmDemoPayment,
-            variant: 'primary',
-            testId: 'confirm-demo-payment',
-          },
-          { label: 'Закрыть', onClick: closeDialog, variant: 'secondary' },
-        ]}
+        actions={
+          isLiveMode
+            ? [
+                {
+                  label: 'Понятно',
+                  onClick: closeDialog,
+                  variant: 'primary',
+                  testId: 'close-live-pay-dialog',
+                },
+              ]
+            : [
+                {
+                  label: 'Показать состояние после оплаты',
+                  onClick: confirmDemoPayment,
+                  variant: 'primary',
+                  testId: 'confirm-demo-payment',
+                },
+                { label: 'Закрыть', onClick: closeDialog, variant: 'secondary' },
+              ]
+        }
       >
         <p>
           Это учебный прототип: приём платежей и банковские реквизиты не подключены, а счёт
           DEMO-853933 не предназначен для оплаты.
         </p>
-        <p>
-          В рабочем кабинете после оплаты заявка переходит в статус «Собираем заказ»: мы заказываем
-          товары у поставщиков и готовим их к отгрузке.
-        </p>
+        {isLiveMode ? (
+          <p>
+            На стенде заявка приходит из API, поэтому статус меняется в CRM или через API:
+            например, PATCH /api/orders/{view.orderNumber} с телом{' '}
+            {'{ "stage": "assembling", "paymentState": "paid" }'}.
+          </p>
+        ) : (
+          <p>
+            В рабочем кабинете после оплаты заявка переходит в статус «Собираем заказ»: мы
+            заказываем товары у поставщиков и готовим их к отгрузке.
+          </p>
+        )}
       </InfoDialog>
 
       <InfoDialog

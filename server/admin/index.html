@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>CRM — заявка № 853933 · Снабком</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23155e46'/%3E%3Cpath d='M32 13 49 22.5v19L32 51 15 41.5v-19L32 13Z' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M15 22.5 32 32l17-9.5M32 32v19' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./admin.css" />
+  </head>
+  <body>
+    <div class="crm">
+      <aside class="sidebar">
+        <a class="brand" href="/admin/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="36" height="36">
+              <rect width="40" height="40" rx="11" fill="#155e46" />
+              <path
+                d="M20 8.5 30.5 14.4v11.8L20 32l-10.5-5.8V14.4L20 8.5Z"
+                fill="none"
+                stroke="#fff"
+                stroke-width="2.6"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M9.5 14.4 20 20.3l10.5-5.9M20 20.3V32"
+                fill="none"
+                stroke="#fff"
+                stroke-width="2.6"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Снабком</strong>
+            <small>CRM · панель менеджера</small>
+          </span>
+        </a>
+
+        <div class="side-section">
+          <p class="side-label">Заявки</p>
+          <button class="nav-item is-active" type="button" id="nav-order" aria-current="page">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span class="nav-text">
+              <strong id="nav-order-number">№ 853933</strong>
+              <small id="nav-order-stage">Загрузка…</small>
+            </span>
+          </button>
+        </div>
+
+        <p class="side-note">
+          Демо-стенд. Изменения сохраняются в JSON-хранилище на сервере и сразу отражаются в
+          кабинете покупателя.
+        </p>
+
+        <nav class="side-links" aria-label="Связанные разделы">
+          <a href="/" target="_blank" rel="noopener">
+            <span>Кабинет покупателя</span><span aria-hidden="true">↗</span>
+          </a>
+          <a href="/docs" target="_blank" rel="noopener">
+            <span>Swagger / API</span><span aria-hidden="true">↗</span>
+          </a>
+          <a href="/api/openapi.json" target="_blank" rel="noopener">
+            <span>openapi.json</span><span aria-hidden="true">↗</span>
+          </a>
+        </nav>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar" id="topbar"></header>
+
+        <div id="load-error" class="alert alert-error" role="alert" hidden></div>
+
+        <div class="tabs-row">
+          <div class="tabs" role="tablist" aria-label="Способ редактирования">
+            <button
+              class="tab is-active"
+              type="button"
+              role="tab"
+              id="tab-btn-form"
+              aria-selected="true"
+              aria-controls="tab-form"
+              data-tab="form"
+            >
+              Форма
+            </button>
+            <button
+              class="tab"
+              type="button"
+              role="tab"
+              id="tab-btn-json"
+              aria-selected="false"
+              aria-controls="tab-json"
+              data-tab="json"
+            >
+              JSON
+            </button>
+          </div>
+          <p class="dirty-flag" id="dirty-flag" hidden>Есть несохранённые изменения</p>
+        </div>
+
+        <div id="error-panel" class="alert alert-error" role="alert" tabindex="-1" hidden></div>
+
+        <section id="tab-form" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-form">
+          <form id="order-form" novalidate autocomplete="off"></form>
+        </section>
+
+        <section
+          id="tab-json"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-btn-json"
+          hidden
+        >
+          <div class="card json-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">Редактор документа</p>
+                <h2>JSON заявки</h2>
+              </div>
+              <div class="json-actions">
+                <button class="btn ghost" type="button" id="json-format">Форматировать</button>
+                <button class="btn ghost" type="button" id="json-reload">
+                  Загрузить из черновика формы
+                </button>
+                <button class="btn primary" type="button" id="json-apply">Применить JSON</button>
+              </div>
+            </div>
+            <p class="json-hint">
+              Полный документ заявки: <code>number</code>, <code>stage</code>,
+              <code>paymentState</code>, <code>payer</code>, <code>items</code>. При применении сервер
+              проверяет правила (пары «этап → оплата», статусы позиций, полноту подбора) и сам
+              пересчитывает <code>lineTotalKopecks</code>. Ошибки придут с путями к полям.
+              <kbd>Ctrl</kbd>+<kbd>Enter</kbd> — применить.
+            </p>
+            <label class="sr-only" for="json-editor">JSON документ заявки</label>
+            <textarea
+              id="json-editor"
+              class="json-editor"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              wrap="off"
+            ></textarea>
+            <p class="json-meta" id="json-meta"></p>
+          </div>
+        </section>
+
+        <footer class="summary-bar" id="summary-bar" aria-live="polite"></footer>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>

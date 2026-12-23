@@ -12,7 +12,10 @@ export function Header({ scenarioLabel, onStartDemo, demoOpen }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={`container ${styles.inner}`}>
-        <Brand />
+        <a href="./" className={styles.homeLink} title="К заявке — сбросить демо-сценарий">
+          <Brand />
+          <span className="srOnly">— к заявке (сбросить демо-сценарий)</span>
+        </a>
 
         <div className={styles.right}>
           <button
