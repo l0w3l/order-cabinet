@@ -32,35 +32,6 @@ export function ItemsSection({ view }: ItemsSectionProps) {
         </p>
       </div>
 
-      {hasMatched && (
-        <div className={styles.group} data-testid="matched-group">
-          <div className={styles.groupHead}>
-            <div className={styles.groupTitleRow}>
-              <h3 className={styles.groupTitle}>Подобраны и включены в счёт</h3>
-              <span className={cx('chip', 'chipGreen', 'num')}>{view.matchedCount}</span>
-            </div>
-            <p className={styles.groupHint}>
-              Сверху — ваша позиция из заявки, под ней — что предложил поставщик.
-            </p>
-          </div>
-
-          <div className={styles.tableHead} aria-hidden="true">
-            <span>№</span>
-            <span>Ваша позиция и предложение поставщика</span>
-            <span>Кол-во</span>
-            <span className={styles.alignRight}>Цена за ед.</span>
-            <span className={styles.alignRight}>Сумма</span>
-            <span>Отгрузка</span>
-          </div>
-
-          <ol className={styles.list}>
-            {view.matchedItems.map((item) => (
-              <MatchedItem key={item.id} item={item} />
-            ))}
-          </ol>
-        </div>
-      )}
-
       {hasPending && (
         <div className={cx(styles.group, styles.pendingGroup)} data-testid="pending-group">
           <div className={styles.groupHead}>
@@ -93,6 +64,35 @@ export function ItemsSection({ view }: ItemsSectionProps) {
                 <PendingItem key={item.id} item={item} />
               ),
             )}
+          </ol>
+        </div>
+      )}
+
+      {hasMatched && (
+        <div className={styles.group} data-testid="matched-group">
+          <div className={styles.groupHead}>
+            <div className={styles.groupTitleRow}>
+              <h3 className={styles.groupTitle}>Подобраны и включены в счёт</h3>
+              <span className={cx('chip', 'chipGreen', 'num')}>{view.matchedCount}</span>
+            </div>
+            <p className={styles.groupHint}>
+              Сверху — ваша позиция из заявки, под ней — что предложил поставщик.
+            </p>
+          </div>
+
+          <div className={styles.tableHead} aria-hidden="true">
+            <span>№</span>
+            <span>Ваша позиция и предложение поставщика</span>
+            <span>Кол-во</span>
+            <span className={styles.alignRight}>Цена за ед.</span>
+            <span className={styles.alignRight}>Сумма</span>
+            <span>Отгрузка</span>
+          </div>
+
+          <ol className={styles.list}>
+            {view.matchedItems.map((item) => (
+              <MatchedItem key={item.id} item={item} />
+            ))}
           </ol>
         </div>
       )}

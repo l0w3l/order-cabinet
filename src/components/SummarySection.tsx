@@ -41,6 +41,15 @@ function TotalCard({ view }: { view: OrderView }) {
       ? '1 позиция без цены — не входит в итог'
       : `${view.pendingCount} ${pluralRu(view.pendingCount, ['позиция', 'позиции', 'позиций'])} без цены — не входят в итог`
 
+  const proposedCount = view.pendingItems.filter((item) => item.proposedOffer !== null).length
+  const awaitingIds = view.pendingItems
+    .filter((item) => item.proposedOffer === null)
+    .map((item) => item.id)
+  const hasProposedForecast =
+    view.totalKopecks !== null && view.proposedExtraKopecks > 0 && view.potentialTotalKopecks !== null
+  const hasPendingForecast =
+    view.totalKopecks !== null && view.proposedExtraKopecks === 0 && awaitingIds.length > 0
+
   return (
     <section className={`${styles.card} ${styles.totalCard}`} aria-labelledby="total-title" data-testid="total-card">
       <div className={styles.cardTop}>
@@ -61,6 +70,47 @@ function TotalCard({ view }: { view: OrderView }) {
       >
         {hasTotal ? formatRub(animatedTotal ?? 0) : 'Пока не рассчитан'}
       </p>
+
+      {hasProposedForecast && (
+        <div className={styles.forecast} data-testid="total-forecast">
+          <span className={styles.forecastLabel}>
+            {proposedCount === 1
+              ? 'После подтверждения варианта'
+              : 'После подтверждения вариантов'}
+          </span>{' '}
+          <span className={styles.forecastFormula}>
+            <span className="num">{formatRub(view.totalKopecks!)}</span>{' '}
+            <span className={styles.forecastOp} aria-hidden="true">
+              +
+            </span>{' '}
+            <span className="num">{formatRub(view.proposedExtraKopecks)}</span>{' '}
+            <span className={styles.forecastOp} aria-hidden="true">
+              =
+            </span>{' '}
+            <strong className="num" data-testid="potential-total">
+              {formatRub(view.potentialTotalKopecks!)}
+            </strong>
+          </span>
+        </div>
+      )}
+
+      {hasPendingForecast && (
+        <div className={cx(styles.forecast, styles.forecastPending)} data-testid="total-forecast">
+          <span className={styles.forecastLabel}>Итог может измениться</span>{' '}
+          <span className={styles.forecastFormula}>
+            <span className="num">{formatRub(view.totalKopecks!)}</span>{' '}
+            <span className={styles.forecastOp} aria-hidden="true">
+              +
+            </span>{' '}
+            <span className={styles.forecastUnknown}>
+              стоимость{' '}
+              {awaitingIds.length === 1
+                ? `позиции № ${awaitingIds[0]}`
+                : `позиций № ${awaitingIds.join(', ')}`}
+            </span>
+          </span>
+        </div>
+      )}
 
       <p className={styles.totalNote}>{view.totalNote}</p>
 
@@ -107,6 +157,11 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
                   Счёт № <span className="num">{invoice.number}</span>
                 </p>
                 <p className={styles.docMeta}>{invoice.meta}</p>
+                <p className={styles.docScope} data-testid="invoice-scope">
+                  {view.totalFinal
+                    ? `В счёт включены все ${view.totalCount} ${pluralRu(view.totalCount, ['позиция', 'позиции', 'позиций'])}`
+                    : `В счёт ${pluralRu(view.matchedCount, ['включена', 'включены', 'включены'])} ${view.matchedCount} ${pluralRu(view.matchedCount, ['позиция', 'позиции', 'позиций'])} из ${view.totalCount}`}
+                </p>
               </div>
             </div>
             <DownloadLink invoice={invoice} variant="primary" block />
@@ -140,7 +195,7 @@ function InvoiceCard({ view, onPay }: { view: OrderView; onPay: () => void }) {
         {invoice.payment.state === 'awaiting_payment' && (
           <button type="button" className={styles.payButton} onClick={onPay} data-testid="invoice-pay">
             <CreditCard size={17} aria-hidden="true" />
-            Оплатить счёт
+            Оплатить счёт № {invoice.number}
           </button>
         )}
       </div>

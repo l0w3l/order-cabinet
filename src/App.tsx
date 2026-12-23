@@ -7,27 +7,40 @@ import { Header } from './components/Header'
 import { InfoDialog } from './components/InfoDialog'
 import { ItemsSection } from './components/ItemsSection'
 import { MobileActionBar } from './components/MobileActionBar'
+import { OrderFacts } from './components/OrderFacts'
 import { PayerSection } from './components/PayerSection'
 import { ScenarioDialog } from './components/ScenarioDialog'
 import { StatusHero } from './components/StatusHero'
 import { SummarySection } from './components/SummarySection'
 import { Toast } from './components/Toast'
 import { baseOrder } from './data/baseOrder'
+import { formatRub } from './domain/money'
 import { buildOrderViewFromApi } from './domain/liveOrder'
 import { buildOrderView } from './domain/orderView'
 import {
-  SCENARIOS,
   SCENARIO_AFTER_PAYMENT,
   type ActionKind,
   type ScenarioId,
 } from './domain/scenarios'
-import { useLiveOrder } from './hooks/useLiveOrder'
+import { getApiBase, getStandLinks, useLiveOrder } from './hooks/useLiveOrder'
 import { hasScenarioParam, useScenario } from './hooks/useScenario'
 import { DemoPlayer } from './components/DemoPlayer'
 
 type DialogKind = 'scenarios' | 'pay' | 'manager' | null
 
 const TOAST_DURATION_MS = 5600
+
+function formatUpdatedAt(value: string | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -42,8 +55,10 @@ export default function App() {
   // Без ?scenario=… на стенде показываем живую заявку из API, а на статическом
   // хостинге (GitHub Pages) — встроенный базовый сценарий.
   const explicitScenario = hasScenarioParam(window.location.search)
-  const liveOrder = useLiveOrder(!explicitScenario)
+  const live = useLiveOrder(!explicitScenario)
+  const liveOrder = live.data
   const isLiveMode = !explicitScenario && liveOrder !== null
+  const showApiError = !explicitScenario && getApiBase() !== null && live.failed
 
   const demoView = useMemo(() => buildOrderView(baseOrder, scenarioId), [scenarioId])
   const liveView = useMemo(
@@ -63,6 +78,22 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(null), TOAST_DURATION_MS)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    const onDownload = (event: Event) => {
+      const fileName = (event as CustomEvent<{ fileName?: string }>).detail?.fileName
+      setToast(
+        fileName
+          ? `Скачивание счёта началось: ${fileName}`
+          : 'Скачивание счёта началось — файл сохранится в загрузки браузера.',
+      )
+    }
+    window.addEventListener('invoice:download', onDownload)
+    return () => window.removeEventListener('invoice:download', onDownload)
+  }, [])
+
+  const standLinks = useMemo(() => getStandLinks(view.orderNumber), [view.orderNumber])
+  const liveUpdatedAt = liveOrder ? formatUpdatedAt(liveOrder.meta.updatedAt) : null
 
   const scrollToTop = useCallback(() => {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
@@ -104,19 +135,24 @@ export default function App() {
         if (isLiveMode) {
           // На стенде данные живые: подтверждение меняет заявку через CRM/API, а не демо-переход.
           setToast(
-            'На стенде подтверждение варианта выполняется в CRM или через API: PATCH /api/orders/853933/items/10 { "status": "matched" }.',
+            'На стенде подтверждение выполняет менеджер в CRM или через API — кабинет обновится сам. PATCH /api/orders/853933/items/10 { "status": "matched" }.',
           )
           return
         }
         // В прототипе ответ покупателя сразу приводит к следующему состоянию.
+        const before = view.totalKopecks !== null ? formatRub(view.totalKopecks) : null
+        const after =
+          view.potentialTotalKopecks !== null ? formatRub(view.potentialTotalKopecks) : null
         setScenario('offer_ready')
         setToast(
-          'Демо-режим: ответ покупателя принят — менеджер завершил подбор, предложение готово.',
+          before && after
+            ? `Демо-режим: ответ покупателя принят — вариант подтверждён, позиция вошла в счёт. Итог: ${before} → ${after}.`
+            : 'Демо-режим: ответ покупателя принят — менеджер завершил подбор, предложение готово.',
         )
         scrollToTop()
       }
     },
-    [isLiveMode, scrollToTop, setScenario],
+    [isLiveMode, scrollToTop, setScenario, view],
   )
 
   const openPayDialog = useCallback(() => setDialog('pay'), [])
@@ -141,19 +177,45 @@ export default function App() {
         Перейти к содержанию
       </a>
 
-      <Header
-        scenarioLabel={SCENARIOS[view.scenarioId].menuLabel}
-        onStartDemo={startDemo}
-        demoOpen={demoOpen}
-      />
+      <Header onStartDemo={startDemo} demoOpen={demoOpen} />
 
       <main id="main-content" className={styles.main} tabIndex={-1}>
         <div className={cx('container', styles.stack, demoOpen && styles.stackDemoOpen)}>
           <div className={styles.pageHead}>
-            <h1 className={styles.h1}>
-              Заявка № <span className="num">{view.orderNumber}</span>
-            </h1>
-            <p className={styles.pageMeta}>{view.itemsSummary}</p>
+            <div className={styles.headRow}>
+              <h1 className={styles.h1}>
+                Заявка № <span className="num">{view.orderNumber}</span>
+              </h1>
+              {isLiveMode && (
+                <span
+                  className={styles.liveBadge}
+                  data-testid="live-badge"
+                  title="Заявка загружена из REST API стенда: правки из CRM сразу видны в кабинете"
+                >
+                  <span className={styles.liveDot} aria-hidden="true" />
+                  Live API
+                  <span className="srOnly"> — данные заявки загружены из API стенда</span>
+                </span>
+              )}
+              {isLiveMode && liveUpdatedAt && (
+                <span className={styles.updatedAt} data-testid="live-updated">
+                  обновлено {liveUpdatedAt}
+                </span>
+              )}
+            </div>
+            <OrderFacts view={view} />
+            {showApiError && (
+              <div className={styles.apiNotice} role="status" data-testid="api-notice">
+                <span>
+                  {liveOrder
+                    ? 'Не удалось обновить заявку из API — показаны последние загруженные данные.'
+                    : 'Не удалось загрузить заявку из API — показаны встроенные демо-данные.'}
+                </span>
+                <button type="button" className={styles.apiRetry} onClick={live.reload}>
+                  Повторить
+                </button>
+              </div>
+            )}
           </div>
 
           <StatusHero view={view} onAction={handleAction} />
@@ -166,6 +228,7 @@ export default function App() {
       <Footer
         reserveBarSpace={view.invoice.available && !demoOpen}
         onOpenScenarios={openScenarios}
+        standLinks={standLinks}
       />
       {!demoOpen && <MobileActionBar view={view} />}
       <DemoPlayer
@@ -219,11 +282,16 @@ export default function App() {
           DEMO-853933 не предназначен для оплаты.
         </p>
         {isLiveMode ? (
-          <p>
-            На стенде заявка приходит из API, поэтому статус меняется в CRM или через API:
-            например, PATCH /api/orders/{view.orderNumber} с телом{' '}
-            {'{ "stage": "assembling", "paymentState": "paid" }'}.
-          </p>
+          <>
+            <p>
+              На демонстрационном стенде оплату отмечает менеджер в CRM — после этого заявка
+              перейдёт в «Собираем заказ», а кабинет обновится автоматически.
+            </p>
+            <p>
+              Технически для этого достаточно запроса PATCH /api/orders/{view.orderNumber} с телом{' '}
+              {'{ "stage": "assembling", "paymentState": "paid" }'}.
+            </p>
+          </>
         ) : (
           <p>
             В рабочем кабинете после оплаты заявка переходит в статус «Собираем заказ»: мы

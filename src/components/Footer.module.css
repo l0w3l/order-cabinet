@@ -43,8 +43,23 @@
 
 .links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.standLinks {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.linksDivider {
+  width: 1px;
+  height: 20px;
+  margin-inline: 6px;
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .linkButton {
@@ -101,12 +116,20 @@
     padding-block: 26px 24px;
   }
 
+  .links {
+    margin-left: -12px;
+  }
+
+  .standLinks {
+    flex-basis: 100%;
+  }
+
+  .linksDivider {
+    display: none;
+  }
+
   .disclaimer {
     grid-column: auto;
     grid-row: auto;
-  }
-
-  .links {
-    margin-left: -12px;
   }
 }

@@ -78,24 +78,12 @@
   display: none;
 }
 
-.sep {
-  color: var(--muted-2);
-}
-
-.current {
-  overflow: hidden;
-  color: var(--mint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .chevron {
   color: var(--mint);
 }
 
 @media (max-width: 900px) {
-  .labelFull,
-  .sep {
+  .labelFull {
     display: none;
   }
 
@@ -118,10 +106,7 @@
   .scenarioButton {
     gap: 6px;
     padding: 8px 12px;
-  }
-
-  .current {
-    display: none;
+    font-size: 0.86rem;
   }
 }
 

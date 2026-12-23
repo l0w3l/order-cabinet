@@ -533,7 +533,7 @@ export function validateAndNormalizeDocument(input: unknown): OrderDocument {
     const proposedCount = items.filter((item) => item.status === 'proposed').length
     const unresolved = pendingCount + proposedCount
 
-    if (validStage === 'received' && unresolved !== items.length) {
+    if (validStage === 'received' && (proposedCount > 0 || pendingCount !== items.length)) {
       issues.push({
         path: 'stage',
         message: 'На этапе «Заявка получена» все позиции должны ожидать подбора (status: "pending")',

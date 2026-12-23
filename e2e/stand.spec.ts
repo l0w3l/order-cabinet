@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 /**
@@ -155,9 +156,12 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
     await expect(page.getByTestId('draft-total')).toHaveText('136 766,00 ₽')
     await expect(page.getByTestId('summary-matched')).toHaveText('10')
 
-    // Переводим заявку в «Ждём вашего решения» — оплата определяется этапом
+    // Переводим заявку в «Ждём вашего решения» — оплата определяется этапом,
+    // а фокус остаётся на селекте после перерисовки формы
+    await page.getByTestId('stage-select').focus()
     await page.getByTestId('stage-select').selectOption('awaiting_decision')
     await expect(page.getByTestId('payment-derived')).toHaveText('Ожидает оплаты')
+    await expect(page.getByTestId('stage-select')).toBeFocused()
     await page.getByTestId('payer-name').fill('ООО «Ромашка»')
     await expect(page.locator('#dirty-flag')).toBeVisible()
 
@@ -311,5 +315,42 @@ test.describe('Стенд: CRM (форма и JSON) → кабинет поку�
     await expect(buyerPage.getByTestId('order-total')).toContainText(/131\s786\s₽/)
     await expect(buyerPage.getByTestId('payer-name')).toHaveText('ООО Учебный покупатель')
     await buyerAfter.close()
+  })
+})
+
+test.describe('Стенд: устойчивость и доступность CRM', () => {
+  test.use({ httpCredentials: ADMIN })
+
+  test('CRM (форма и JSON) не имеет серьёзных нарушений WCAG A/AA', async ({ page }) => {
+    await openAdmin(page)
+    for (const tab of ['Форма', 'JSON'] as const) {
+      await page.getByRole('tab', { name: tab }).click()
+      await expect(page.locator(tab === 'Форма' ? '#order-form' : '#json-editor')).toBeVisible()
+      await page.waitForTimeout(150)
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze()
+      const serious = results.violations.filter((violation) =>
+        ['serious', 'critical'].includes(violation.impact ?? ''),
+      )
+      expect(serious, `axe (${tab}): ${serious.map((item) => item.id).join(', ')}`).toEqual([])
+    }
+  })
+
+  test('если API недоступен, кабинет честно предупреждает и восстанавливается по «Повторить»', async ({
+    page,
+    context,
+  }) => {
+    await context.route('**/api/orders/853933', (route) => route.abort())
+    await page.goto(`${BASE}/`)
+    await expect(page.getByTestId('api-notice')).toContainText('Не удалось загрузить заявку из API')
+    await expect(page.locator('#top')).toHaveAttribute('data-live', 'false')
+
+    await context.unroute('**/api/orders/853933')
+    await page.getByRole('button', { name: 'Повторить' }).click()
+    await expect(page.locator('#top')).toHaveAttribute('data-live', 'true')
+    await expect(page.getByTestId('api-notice')).toHaveCount(0)
+    await expect(page.getByTestId('live-badge')).toBeVisible()
+    await expect(page.getByTestId('order-total')).toContainText(/131\s786\s₽/)
   })
 })

@@ -30,6 +30,11 @@ export function DownloadLink({ invoice, variant = 'primary', block = false, clas
       className={cx(styles.link, styles[variant], block && styles.block, className)}
       data-download-invoice
       data-invoice-file={invoice.fileName}
+      onClick={() => {
+        window.dispatchEvent(
+          new CustomEvent('invoice:download', { detail: { fileName: invoice.fileName } }),
+        )
+      }}
     >
       <Download size={18} aria-hidden="true" />
       <span>Скачать счёт</span>

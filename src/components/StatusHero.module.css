@@ -101,13 +101,13 @@
 @keyframes orbAttention { 40% { transform: scale(1.025) rotate(2deg); } to { transform: scale(1) rotate(0); } }
 @media (max-width: 1100px) { .heroGrid { grid-template-columns: minmax(0,1fr) 230px; } }
 @media (max-width: 760px) {
-  .hero { border-radius: 26px; padding: 19px 17px 21px; }
+  .hero { border-radius: 24px; padding: 17px 16px 18px; }
   /* Орб — компактный сосед блока прогресса; заголовок и лид занимают всю ширину */
   .heroGrid { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px 14px; align-items: start; }
   .copy { display: contents; }
   .eyebrowRow { grid-column: 1 / -1; }
-  .title { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; font-size: clamp(1.55rem, 7.7vw, 2.25rem); }
-  .lead { grid-column: 1 / -1; grid-row: 3; margin-top: 7px; font-size: .92rem; line-height: 1.45; }
+  .title { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; font-size: clamp(1.55rem, 7.4vw, 2.2rem); }
+  .lead { grid-column: 1 / -1; grid-row: 3; margin-top: 7px; font-size: .9rem; line-height: 1.42; }
   .orb { grid-column: 1; grid-row: 4; align-self: center; justify-self: start; width: 104px; }
   .orbLabel strong { font-size: 1.55rem; }
   .orbLabel span { font-size: .52rem; letter-spacing: .03em; }
@@ -115,21 +115,24 @@
   .progressHead { flex-wrap: wrap; gap: 2px 8px; font-size: .8rem; }
   .progressTrack { margin-top: 7px; }
   .progressRemaining { margin-top: 7px; font-size: .8rem; line-height: 1.35; }
-  .next { grid-column: 1 / -1; grid-row: 5; margin-top: 12px; font-size: .83rem; }
-  .bannerRequired, .bannerCalm { grid-column: 1 / -1; grid-row: 6; margin-top: 13px; }
-  .stepperWrap { grid-column: 1 / -1; grid-row: 7; margin-top: 16px; padding-top: 15px; }
+  .next { grid-column: 1 / -1; grid-row: 5; margin-top: 11px; font-size: .83rem; }
+  .bannerRequired, .bannerCalm { grid-column: 1 / -1; grid-row: 6; margin-top: 12px; }
+  .stepperWrap { grid-column: 1 / -1; grid-row: 7; margin-top: 14px; padding-top: 13px; }
   /* Когда прогресса нет (предложение готово, оплачено и т.д.), главное — действие:
      сначала «Что дальше» и баннер с кнопками, орб — компактно под ними */
   .heroGrid:not(:has(.progress)) .next { grid-row: 4; }
   .heroGrid:not(:has(.progress)) .bannerRequired,
   .heroGrid:not(:has(.progress)) .bannerCalm { grid-row: 5; }
   .heroGrid:not(:has(.progress)) .orb { grid-column: 1 / -1; grid-row: 6; justify-self: center; width: 104px; margin-top: 2px; }
-  /* В состояниях с действием баннер с кнопками идёт сразу после лида — до орба и прогресса */
-  .heroGrid:has(.bannerRequired) .bannerRequired { grid-row: 4; }
-  .heroGrid:has(.bannerRequired) .orb { grid-row: 5; }
-  .heroGrid:has(.bannerRequired) .progress { grid-row: 5; }
-  .heroGrid:has(.bannerRequired) .next { grid-row: 6; }
-  .heroGrid:has(.bannerRequired) .stepperWrap { grid-row: 7; }
+  /* В состояниях с действием баннер с кнопками идёт сразу после заголовка: его текст
+     уже содержит и контекст, и следующий шаг. Орб, лид и «Что дальше» на телефоне
+     не дублируем — прогресс виден в шапке, а контекст есть в баннере. */
+  .heroGrid:has(.bannerRequired) .lead { display: none; }
+  .heroGrid:has(.bannerRequired) .bannerRequired { grid-row: 3; }
+  .heroGrid:has(.bannerRequired) .orb { display: none; }
+  .heroGrid:has(.bannerRequired) .next { display: none; }
+  .heroGrid:has(.bannerRequired) .progress { grid-row: 4; }
+  .heroGrid:has(.bannerRequired) .stepperWrap { grid-row: 5; }
 }
 
 @media (max-width: 380px) {
@@ -140,4 +143,4 @@
   .progressRemaining { font-size: .78rem; }
 }
 
-@media (max-width: 560px) { .bannerRequired { grid-template-columns: 1fr; gap: 10px; padding: 16px; } .bannerIcon { display: none; } .bannerActions { grid-column: 1; flex-direction: column; align-items: stretch; padding-left: 0; } .actionPrimary, .actionSecondary, .bannerActions :global(a) { width: 100%; } }
+@media (max-width: 560px) { .bannerRequired { grid-template-columns: 1fr; gap: 8px; padding: 14px; } .bannerIcon { display: none; } .bannerActions { grid-column: 1; flex-direction: row; flex-wrap: wrap; align-items: center; padding-left: 0; } .actionPrimary, .actionSecondary, .bannerActions :global(a) { width: auto; flex: 1 1 auto; min-height: 44px; padding: 0 14px; font-size: .86rem; } }

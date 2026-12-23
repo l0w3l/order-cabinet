@@ -30,13 +30,14 @@
 
 ## Что умеет
 
-- **Статус заявки глазами покупателя:** что происходит сейчас, что дальше, нужен ли ответ покупателя, пройденные и предстоящие этапы, отдельная шкала оплаты.
+- **Статус заявки глазами покупателя:** что происходит сейчас, что дальше, нужен ли ответ покупателя, пройденные и предстоящие этапы, отдельная шкала оплаты. Сразу под номером — сводка фактов: сколько подобрано, текущий итог, какие позиции ждут и нужно ли действие.
+- **Прозрачный итог:** рядом с суммой показана формула «131 786 ₽ + стоимость позиции № 10» или «131 786 ₽ + 4 980 ₽ = 136 766 ₽ после подтверждения» — видно, почему итог ещё не окончательный.
 - **Товарные позиции:** исходная позиция покупателя → предложение поставщика (название, артикул), количество и единица, цена, сумма, срок отгрузки.
 - **Ожидающая позиция** не выглядит бесплатной или ошибкой: отдельный блок «Ожидает подбора», «— / не рассчитана», «не входит в итог», пояснение, что итог может измениться.
 - **Счёт:** настоящая ссылка на PDF (`invoice-demo.pdf`, а для сценариев с 10 позициями — сгенерированные учебные счета).
-- **Демо-тур:** одна кнопка в шапке запускает автопрохождение всех 7 состояний с анимациями; есть пауза, перемотка, таймлайн и прямые ссылки `?scenario=…`.
-- **Стенд:** REST API, CRM (форма + JSON-редактор + история изменений + сброс), Swagger/OpenAPI.
-- **Адаптив и доступность:** проверены ширины 360–1440 px, фокус в диалогах, контраст (axe, WCAG 2.1 AA), `prefers-reduced-motion`.
+- **Демо-тур:** кнопка «Демо-тур · все состояния» в шапке запускает автопрохождение всех 7 состояний с анимациями; есть пауза, перемотка, таймлайн и прямые ссылки `?scenario=…`.
+- **Стенд:** REST API (версионирование через `If-Match`, история, восстановление журнала), CRM (форма + JSON-редактор + история изменений + сброс), Swagger/OpenAPI. На стенде в шапке виден бейдж **Live API** и время обновления, в футере — ссылки на API, CRM и Swagger; если API недоступен, кабинет честно предупреждает и предлагает повторить запрос.
+- **Адаптив и доступность:** проверены ширины 360–1440 px, фокус в диалогах, контраст (axe, WCAG 2.1 AA для кабинета и CRM), `prefers-reduced-motion`.
 
 ## Быстрый старт
 
@@ -67,12 +68,12 @@ npm run api            # или npm run stand — сборка и запуск �
 ```bash
 npm run lint        # oxlint
 npm run typecheck   # TypeScript: фронтенд и сервер
-npm test            # Vitest: 89 тестов (логика, PDF, API через app.inject)
+npm test            # Vitest: 99 тестов (логика, PDF, 26 тестов API через app.inject)
 npx playwright install chromium   # один раз, если браузера ещё нет
-npm run e2e         # сборка + 34 e2e-теста (кабинет, мобильные, axe, стенд)
+npm run e2e         # сборка + 36 e2e-тестов (кабинет, мобильные, axe, стенд)
 ```
 
-E2E-тесты стенда сами поднимают сервер на временных данных и проверяют цепочку «форма CRM → API → кабинет», JSON-редактор, сброс, Swagger и защиту паролем.
+E2E-тесты стенда сами поднимают сервер на временных данных и проверяют цепочку «форма CRM → API → кабинет», JSON-редактор, сброс, Swagger, защиту паролем, доступность CRM (axe), сохранение фокуса после перерисовки формы и восстановление после недоступности API.
 
 Дополнительно: `npm run invoices:build` — перегенерировать учебные PDF; `npm run screenshots` — обновить скриншоты (при запущенном `npm run preview`).
 
@@ -146,7 +147,7 @@ stateDiagram-v2
 ### Какие эндпоинты используются сейчас
 
 - **GitHub Pages:** API нет, запросов нет — всё в статике.
-- **Стенд:** кабинет без `?scenario=` вызывает `GET /api/orders/853933` (сервер подставляет в `index.html` флаг `window.__ORDER_API_BASE__`). На GitHub Pages флага нет, поэтому запрос не делается.
+- **Стенд:** кабинет без `?scenario=` вызывает `GET /api/orders/853933` (сервер подставляет в `index.html` флаг `window.__ORDER_API_BASE__`). На GitHub Pages флага нет, поэтому запрос не делается. При возврате на вкладку данные перезапрашиваются; устаревшие ответы отбрасываются (`AbortController`), а ошибка сети показывается баннером с кнопкой «Повторить».
 
 | Метод | Путь | Доступ | Назначение |
 |---|---|---|---|
@@ -154,15 +155,15 @@ stateDiagram-v2
 | GET | `/api/openapi.json` | публично | спецификация OpenAPI 3.1 |
 | GET | `/api/orders` | публично | список заявок |
 | GET | `/api/orders/{number}` | публично | заявка + `summary`, `status`, `invoice`, `meta`, `links` |
-| PUT | `/api/orders/{number}?source=form\|json` | Basic | полная замена документа (форма / JSON) |
-| PATCH | `/api/orders/{number}` | Basic | частично: `stage`, `paymentState`, `payer`, `items` |
+| PUT | `/api/orders/{number}?source=form\|json` | Basic | полная замена документа (форма / JSON); поддерживает `If-Match` |
+| PATCH | `/api/orders/{number}` | Basic | частично: `stage`, `paymentState`, `payer`, `items`; поддерживает `If-Match` |
 | POST | `/api/orders/{number}/reset` | Basic | сброс к демо-данным |
 | GET | `/api/orders/{number}/invoice` | публично | метаданные счёта |
 | GET | `/api/orders/{number}/history` | публично | история изменений (до 200 записей) |
 | POST | `/api/orders/{number}/items` | Basic | добавить позицию |
 | PUT / PATCH / DELETE | `/api/orders/{number}/items/{itemId}` | Basic | заменить / изменить / удалить позицию |
 
-**Аутентификация.** `GET` публичные; изменения и `/admin` — HTTP Basic (`ADMIN_USER` / `ADMIN_PASSWORD`, на демо-стенде `admin` / `demo-crm-853933`). В Swagger UI нажмите **Authorize**. Это защита от случайных правок, не production-безопасность.
+**Аутентификация и защита.** `GET` публичные; изменения и `/admin` — HTTP Basic (`ADMIN_USER` / `ADMIN_PASSWORD`, на демо-стенде `admin` / `demo-crm-853933`). В Swagger UI нажмите **Authorize**. Это защита от случайных правок, не production-безопасность: на публичном стенде Basic дополнен rate limiting в nginx и HSTS, а при запуске без `ADMIN_PASSWORD` сервер предупреждает в лог о демо-пароле.
 
 **Документ заявки** (JSON): `number`, `stage`, `paymentState`, `payer { name, inn, kpp, address, email }`, `items[] { id, clientName, status, supplierName, supplierSku, quantity, unit, unitPriceKopecks, lineTotalKopecks, shippingEta }`, где `status` — `matched | pending | proposed`.
 
@@ -170,16 +171,21 @@ stateDiagram-v2
 
 - пересчитывает `lineTotalKopecks = unitPriceKopecks × quantity` для `matched/proposed`; у `pending` поля предложения должны быть `null`;
 - `stage` и `paymentState` — только согласованной парой: `received↔not_billed`, `matching↔preliminary_unpaid`, `awaiting_decision↔awaiting_payment`, `assembling/shipped/delivered↔paid`;
-- нельзя перевести в «Ждём вашего решения» с неподобранными позициями, оставить `pending` с ценой, создать дубли `id`, удалить последнюю позицию;
-- ошибки: `422` (бизнес-правила) или `400` (схема/JSON) в формате `{ "error": { "code", "message", "details": [{ "path", "message" }] } }`;
+- нельзя перевести в «Ждём вашего решения» с неподобранными позициями, оставить `pending` с ценой, создать дубли `id`, удалить последнюю позицию, а на этапе «Заявка получена» — оставить `proposed`;
+- ошибки: `422` (бизнес-правила), `400` (схема/JSON, неизвестные поля) или `409` (конфликт версий) в формате `{ "error": { "code", "message", "details": [{ "path", "message" }] } }`;
 - если операция с позицией завершила подбор на этапе `matching`, заявка сама переходит в `awaiting_decision / awaiting_payment`;
-- если документ не изменился, версия не растёт.
+- если документ не изменился, версия не растёт;
+- **контроль версий:** необязательный заголовок `If-Match: "3"` (CRM отправляет его автоматически) защищает от перезаписи чужих изменений; при несовпадении — `409 VERSION_CONFLICT` с актуальной версией.
 
 ```bash
 STAND=https://order-cabinet.176-123-168-35.sslip.io
-curl -s $STAND/api/orders/853933 | jq '.summary, .status'
+curl -s $STAND/api/orders/853933 | jq '.summary, .status, .meta.version'
 curl -s -u admin:demo-crm-853933 -X PATCH $STAND/api/orders/853933/items/10 \
   -H 'Content-Type: application/json' -d '{"status":"matched"}'
+# Оптимистичная блокировка: If-Match с версией из GET
+curl -s -u admin:demo-crm-853933 -X PATCH $STAND/api/orders/853933 \
+  -H 'If-Match: "3"' -H 'Content-Type: application/json' \
+  -d '{"payer":{"name":"ООО «Ромашка»"}}'
 curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 ```
 
@@ -189,18 +195,19 @@ curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 
 - **Форма:** этап обработки (оплата выставляется автоматически), реквизиты плательщика, карточки позиций (статус, наименование покупателя, товар поставщика, артикул, количество, единица, цена в рублях, срок отгрузки, вычисляемая сумма), добавление и удаление позиций, живой пересчёт итога, индикатор несохранённых изменений, `Ctrl+S`, история изменений, сброс к демо.
 - **JSON:** полный документ в тёмном редакторе: «Форматировать», «Загрузить из черновика формы», «Применить JSON» (`Ctrl+Enter`). Ошибки синтаксиса и валидации показываются с путями к полям; при переходе на форму с неприменёнными правками — подтверждение.
-- Оба режима пишут в один API (`?source=form|json`), в истории видно источник (`form`, `json`, `api`, `item`, `reset`).
+- Оба режима пишут в один API (`?source=form|json`), в истории видно источник (`form`, `json`, `api`, `item`, `reset`), а при сохранении отправляется `If-Match` с версией — если заявку успели изменить в другой вкладке, CRM покажет конфликт и не перезапишет чужие правки.
+- После перерисовки формы (смена этапа или статуса позиции) фокус остаётся на том же поле — удобно работать с клавиатуры.
 
 ### Swagger
 
 - `/docs` — Swagger UI (Try it out, Authorize, примеры).
-- `/api/openapi.json` — OpenAPI 3.1: все маршруты, параметры, тела, ответы `200/201/400/401/404/422`, схема `OrderDocument`, единая схема ошибки, `basicAuth`, описание правил.
-- Схемы описаны один раз в `server/schemas.ts` (TypeBox) и используются и для валидации Fastify, и для генерации OpenAPI.
+- `/api/openapi.json` — OpenAPI 3.1: все маршруты, параметры, тела, ответы `200/201/400/401/404/409/422` с полными вложенными JSON-схемами (`order`, `summary`, `status`, `invoice`, `meta`, `links`), единая схема ошибки, `basicAuth`, описание правил и версионирования; служебная `/admin` в спецификацию не попадает.
+- Схемы описаны один раз в `server/schemas.ts` (TypeBox) и используются и для валидации запросов Fastify, и для генерации OpenAPI; неизвестные поля в телах запросов отклоняются с `400`.
 
 ### Как стенд устроен и где развёрнут
 
-- `server/` — Fastify 5 + TypeScript: `domain.ts` (правила и валидация), `store.ts` (JSON-хранилище: `order.json` + `history.json`, атомарная запись, очередь мутаций), `schemas.ts` (TypeBox/OpenAPI), `app.ts` (маршруты, Swagger, Basic Auth, статика, админка), `admin/` (CRM без сборщика).
-- Стенд живёт в Docker-контейнере `order-cabinet` на сервере `176.123.168.35` (`127.0.0.1:3210`, volume `order-cabinet-data`), перед ним nginx с Let's Encrypt-сертификатом для `order-cabinet.176-123-168-35.sslip.io` (sslip.io резолвит имя в IP сервера — DNS-доступ не требовался). Конфиг nginx — [`deploy/nginx-order-cabinet.conf`](deploy/nginx-order-cabinet.conf), образ — [`Dockerfile`](Dockerfile).
+- `server/` — Fastify 5 + TypeScript: `domain.ts` (правила и валидация), `store.ts` (JSON-хранилище: `order.json` + `history.json`, атомарная запись, очередь мутаций, проверка версий, восстановление при повреждении журнала и резервная копия битого `order.json`), `schemas.ts` (TypeBox/OpenAPI), `app.ts` (маршруты, Swagger, Basic Auth, статика, админка), `admin/` (CRM без сборщика).
+- Стенд живёт в Docker-контейнере `order-cabinet` на сервере `176.123.168.35` (`127.0.0.1:3210`, volume `order-cabinet-data`), перед ним nginx с Let's Encrypt-сертификатом для `order-cabinet.176-123-168-35.sslip.io` (sslip.io резолвит имя в IP сервера — DNS-доступ не требовался), HSTS и rate limiting для `/admin/` и остальных маршрутов. Конфиг nginx — [`deploy/nginx-order-cabinet.conf`](deploy/nginx-order-cabinet.conf), образ — [`Dockerfile`](Dockerfile) (non-root, `HEALTHCHECK` на `/api/health`). Хэшированные ассеты отдаются с `Cache-Control: immutable`, `index.html` и API — без кэша.
 - Свой домен: A-запись (например, `cabinet.lowel.dev`) → `176.123.168.35`, заменить `server_name` в nginx-конфиге и выпустить сертификат `certbot certonly --webroot -w /var/www/html -d <домен>`.
 
 ## Технологии и почему
@@ -211,8 +218,8 @@ curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 | Стили | **CSS Modules + CSS-переменные** | Полный контроль над дизайном и адаптивом без UI-кита |
 | Шрифты и анимации | **Unbounded + Golos Text** (self-hosted), собственные хуки `useAnimatedNumber`, `useReveal` + CSS | Выразительная типографика и «живые» переходы без тяжёлых библиотек; всё отключается при `prefers-reduced-motion` |
 | API стенда | **Fastify 5 + TypeBox + `@fastify/swagger` / `swagger-ui`** | Один язык с фронтендом; схемы TypeBox одновременно валидируют запросы и описывают OpenAPI 3.1 |
-| Хранилище стенда | **JSON-файлы** (`order.json`, `history.json`) | Наглядное «редактирование JSON», ноль зависимостей и простой деплой; для продакшена предложена PostgreSQL ниже |
-| Тесты | **Vitest + Testing Library, Playwright, axe, pdfjs-dist** | Логика и API (89 тестов), e2e кабинета и стенда (34), проверка содержимого PDF и доступности |
+| Хранилище стенда | **JSON-файлы** (`order.json`, `history.json`) | Наглядное «редактирование JSON», ноль зависимостей и простой деплой; атомарная запись, резервные копии повреждённых файлов и `If-Match` для защиты от перезаписи; для продакшена предложена PostgreSQL ниже |
+| Тесты | **Vitest + Testing Library, Playwright, axe, pdfjs-dist** | Логика и API (99 тестов), e2e кабинета и стенда (36), проверка содержимого PDF и доступности (кабинет и CRM) |
 | Деплой | **GitHub Actions → GitHub Pages**, **Docker + nginx + Let's Encrypt** | Публичное статическое демо и полноценный стенд с HTTPS |
 
 Роутер не нужен: состояние сценария живёт в `?scenario=…`, а на стенде отсутствие параметра означает живую заявку.
@@ -232,8 +239,9 @@ curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 │   ├── index.ts · app.ts · domain.ts · schemas.ts · store.ts · api.test.ts
 │   └── admin/             index.html · admin.css · admin.js · шрифты
 ├── src/
-│   ├── components/        Header, StatusHero (+ орб), Stepper, SummarySection, ItemsSection,
-│   │                      PayerSection, Footer, MobileActionBar, DemoPlayer, диалоги, Toast
+│   ├── components/        Header, StatusHero (+ орб), OrderFacts (сводка под номером), Stepper,
+│   │                      SummarySection, ItemsSection, PayerSection, Footer, MobileActionBar,
+│   │                      DemoPlayer, диалоги, Toast
 │   ├── data/              order.json (копия из материалов), demoOffer.ts, seller.ts
 │   ├── domain/            money, scenarios, orderView (демо), liveOrder (данные API)
 │   ├── hooks/             useScenario, useLiveOrder, useModalDialog, useAnimatedNumber, useReveal
@@ -244,7 +252,7 @@ curl -s -u admin:demo-crm-853933 -X POST $STAND/api/orders/853933/reset
 
 ## Публикация
 
-**GitHub Pages (статическое демо).** Репозиторий публичный; в Settings → Pages → Source выбрано **GitHub Actions**. Workflow [`deploy.yml`](.github/workflows/deploy.yml) на push в `main` выполняет `npm ci`, `npm test`, `npm run build` и публикует `dist/` через `actions/deploy-pages`. Адрес: `https://<owner>.github.io/<repo>/`.
+**GitHub Pages (статическое демо).** Репозиторий публичный; в Settings → Pages → Source выбрано **GitHub Actions**. Workflow [`deploy.yml`](.github/workflows/deploy.yml) на push в `main` выполняет `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` и публикует `dist/` через `actions/deploy-pages`; параллельный CI прогоняет те же проверки и e2e в Playwright. Адрес: `https://<owner>.github.io/<repo>/`.
 
 **Стенд (Docker + nginx).** Воспроизводимые шаги:
 
@@ -256,6 +264,7 @@ docker build -t order-cabinet:local .
 # 2. Перенести образ на сервер (или собрать там же) и запустить контейнер
 docker save order-cabinet:local | gzip | ssh root@<host> 'gunzip | docker load'
 ssh root@<host> 'docker run -d --name order-cabinet --restart unless-stopped \
+  --log-opt max-size=10m --log-opt max-file=3 \
   -p 127.0.0.1:3210:3000 -v order-cabinet-data:/app/data \
   -e ADMIN_USER=admin -e ADMIN_PASSWORD=demo-crm-853933 order-cabinet:local'
 
@@ -278,7 +287,8 @@ ssh root@<host> 'docker run -d --name order-cabinet --restart unless-stopped \
 
 ## Ограничения
 
-- **Стенд демонстрационный:** одна заявка; JSON-хранилище на один процесс; Basic-пароль опубликован в README; PDF-счета статические и не перегенерируются при изменении состава/сумм в CRM; кнопки оплаты/подтверждения в кабинете на стенде не меняют API (это делается в CRM или через `PATCH`); история — последние 200 изменений; адрес на sslip.io (свой домен подключается A-записью и сертификатом).
+- **Стенд демонстрационный:** одна заявка; JSON-хранилище рассчитано на один процесс; Basic-пароль опубликован в README (на публичном стенде есть rate limiting в nginx и HSTS, но это не полноценная корпоративная аутентификация и не замена WAF); PDF-счета статические и не перегенерируются при изменении состава/сумм в CRM; кнопки оплаты/подтверждения в кабинете на стенде не меняют API (это делается в CRM или через `PATCH`); история — последние 200 изменений; адрес на sslip.io (свой домен подключается A-записью и сертификатом).
+- **Axe-проверки** покрывают кабинет покупателя и CRM (`/admin`); встроенный Swagger UI от `@fastify/swagger-ui` имеет известные ограничения доступности upstream и в axe-гейт не входит.
 - **Статическое демо без бэкенда:** данные и сценарии вшиты в сборку, выбранный сценарий хранится только в адресе.
 - **Демо-данные:** предложение для позиции 10 (`DEMO-010`, 1 245 ₽ × 4, итог 136 766 ₽) вымышлено и используется только в демо-сценариях; базовый `matching` — ровно `order.json`.
 - **Оплата и переписка — демо:** кнопки открывают честные диалоги, платежи и письма не отправляются.
@@ -288,8 +298,9 @@ ssh root@<host> 'docker run -d --name order-cabinet --restart unless-stopped \
 
 ## Использование AI
 
-- **С помощью AI:** код компонентов, стилей и анимаций; черновик генератора PDF; тесты; визуальный редизайн (тёмная сцена, орб, док демо-тура, анимации) — субагентом на GPT-6.3-Astra в две итерации по моему ТЗ; серверная часть стенда (Fastify, TypeBox/OpenAPI, CRM, Docker/nginx).
+- **С помощью AI:** код компонентов, стилей и анимаций; черновик генератора PDF; тесты; визуальный редизайн (тёмная сцена, орб, док демо-тура, анимации) — субагентом на GPT-6.3-Astra в две итерации по моему ТЗ; серверная часть стенда (Fastify, TypeBox/OpenAPI, CRM, Docker/nginx). Финальное улучшение сделано командой субагентов: Astra 6.3 — идеи для концепции и UX, GPT — продуктовый и визуальный аудит, DeepSeek 1214 — технический аудит кода/API/эксплуатации; реализация и приёмка — мной.
+- **Что улучшено после ревью:** сводка фактов и формула будущего итога, компактный мобильный hero с видимой кнопкой действия, позиция 10 в начале списка, понятные подписи кнопок и тосты, бейдж Live API и ссылки на инструменты стенда, предупреждение при недоступности API, исправленные схемы ответов OpenAPI, сохранность `order.json` при повреждении `history.json`, `If-Match`/`409` и восстановление фокуса в CRM, HSTS/rate limiting/кэш/healthcheck, а также новые тесты.
 - **Мной:** система статусов и переходов, разделение обработки и оплаты, структура страницы, сценарии, требования к дизайну и доступности, приёмка и исправления после ревью (баннер в «Нужно уточнение», мобильная раскладка hero, доступность кнопки действия, 404 в статике).
 - **Независимое ревью** другой моделью нашло замечания (противоречие в сценарии уточнения, неявная ловушка фокуса, отсутствие проверки содержимого PDF) — все исправлены.
-- **Проверка:** 89 юнит/API-тестов, 34 e2e-теста, скриншоты, ручная проверка live-демо на GitHub Pages и стенде.
+- **Проверка:** 99 юнит/API-тестов, 36 e2e-тестов, скриншоты, ручная проверка live-демо на GitHub Pages и стенде (включая недоступность API и повторную загрузку).
 - Исходные данные из `materials/` не изменялись; учебные счета и демо-предложение помечены как вымышленные.

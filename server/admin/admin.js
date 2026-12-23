@@ -211,13 +211,14 @@ function isDraftDirty() {
 
 /* --------------------------------- API ----------------------------------- */
 
-async function api(path, { method = 'GET', body } = {}) {
+async function api(path, { method = 'GET', body, headers = {} } = {}) {
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
@@ -434,8 +435,56 @@ function itemCardHtml(item, index) {
   `
 }
 
+function captureFormFocus() {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return null
+  if (!$('#order-form')?.contains(active)) return null
+  const { path, role, field, itemIndex } = active.dataset
+  if (!path && !role && !field) return null
+  const isText =
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement
+  return {
+    path,
+    role,
+    field,
+    itemIndex,
+    selectionStart: isText ? active.selectionStart : null,
+    selectionEnd: isText ? active.selectionEnd : null,
+  }
+}
+
+function restoreFormFocus(snapshot) {
+  if (!snapshot) return
+  let element = null
+  if (snapshot.path) {
+    element = document.querySelector(`[data-path="${CSS.escape(snapshot.path)}"]`)
+  }
+  if (!element && snapshot.role) {
+    element = document.querySelector(`[data-role="${CSS.escape(snapshot.role)}"]`)
+  }
+  if (!element && snapshot.field && snapshot.itemIndex !== undefined) {
+    element = document.querySelector(
+      `[data-field="${CSS.escape(snapshot.field)}"][data-item-index="${CSS.escape(snapshot.itemIndex)}"]`,
+    )
+  }
+  if (!(element instanceof HTMLElement)) return
+  element.focus({ preventScroll: true })
+  if (
+    snapshot.selectionStart !== null &&
+    (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+  ) {
+    try {
+      element.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd ?? snapshot.selectionStart)
+    } catch {
+      // Некоторые типы input (number, email) не поддерживают setSelectionRange.
+    }
+  }
+}
+
 function renderForm() {
   if (!state.draft || !state.server) return
+  const focusSnapshot = captureFormFocus()
   const draft = state.draft
   const info = stageInfo(draft.stage)
   const stageOptions = STAGES.map(
@@ -533,6 +582,7 @@ function renderForm() {
   `
 
   applyInvalidMarks()
+  restoreFormFocus(focusSnapshot)
 }
 
 /* ------------------------------- Черновик -------------------------------- */
@@ -699,6 +749,11 @@ async function runSave(request, successMessage) {
   }
 }
 
+function versionHeaders() {
+  const version = state.server?.meta?.version
+  return version ? { 'If-Match': `"${version}"` } : {}
+}
+
 function saveFromForm() {
   if (state.tab === 'json') {
     applyJson()
@@ -708,6 +763,7 @@ function saveFromForm() {
     () =>
       api(`/orders/${ORDER_NUMBER}?source=form`, {
         method: 'PUT',
+        headers: versionHeaders(),
         body: normalizedDraft(),
       }),
     'Сохранено из формы',
@@ -728,6 +784,7 @@ function applyJson() {
     () =>
       api(`/orders/${ORDER_NUMBER}?source=json`, {
         method: 'PUT',
+        headers: versionHeaders(),
         body: parsed,
       }),
     'JSON применён',

@@ -21,7 +21,6 @@ import {
   OrderPatchSchema,
   OrderResponseSchema,
   errorResponses,
-  jsonContent,
 } from './schemas'
 import { OrderStore, type ChangeSource } from './store'
 
@@ -77,6 +76,9 @@ REST API учебного стенда «Кабинет покупателя» (
 * В Swagger UI нажмите **Authorize** и введите логин/пароль, чтобы выполнять изменяющие запросы.
 * Данные и документы учебные; PDF-счета статические и не перегенерируются при изменении состава заявки.
 
+### Контроль версий
+Изменяющие запросы принимают необязательный заголовок \`If-Match\` с версией заявки (например, \`If-Match: "3"\`). Если версия на сервере уже изменилась, возвращается \`409 VERSION_CONFLICT\` с актуальной версией в \`error.details\`. CRM отправляет этот заголовок автоматически.
+
 ### Формат ошибок
 Все ошибки возвращаются в едином виде: \`{ "error": { "code", "message", "details?": [{ "path", "message" }] } }\`.
 `.trim()
@@ -85,6 +87,21 @@ function safeEqual(a: string, b: string): boolean {
   const left = Buffer.from(a, 'utf8')
   const right = Buffer.from(b, 'utf8')
   return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function parseIfMatch(header: string | string[] | undefined): number | undefined {
+  if (header === undefined) return undefined
+  const raw = Array.isArray(header) ? header[0] : header
+  if (!raw || raw.trim() === '') return undefined
+  const value = raw.trim().replace(/^W\//, '').replace(/^"|"$/g, '')
+  if (!/^\d+$/.test(value)) {
+    throw new ApiError(
+      400,
+      'BAD_REQUEST',
+      'Заголовок If-Match должен содержать версию заявки — целое число, например If-Match: "3"',
+    )
+  }
+  return Number(value)
 }
 
 function parseBasicAuth(header: string | undefined): { user: string; password: string } | null {
@@ -145,10 +162,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     })
   }
 
-  app.addHook('onSend', async (_request, reply, payload) => {
+  app.addHook('onSend', async (request, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff')
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     reply.header('X-Frame-Options', 'SAMEORIGIN')
+    // Хэшированные ассеты Vite можно кэшировать навсегда, index.html и API — нет.
+    if (request.url.startsWith('/assets/')) {
+      reply.header('Cache-Control', 'public, max-age=31536000, immutable')
+    }
     return payload
   })
 
@@ -209,7 +230,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         summary: 'Проверка живости API',
         description: 'Публичный служебный маршрут: возвращает статус сервиса, версию, время и аптайм.',
         response: {
-          200: { description: 'Сервис доступен', ...jsonContent(HealthResponseSchema) },
+          200: { ...HealthResponseSchema, description: 'Сервис доступен' },
         },
       },
     },
@@ -231,7 +252,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         description:
           'Краткие карточки всех заявок стенда (сейчас одна — № 853933): этап, оплата, эффективное состояние кабинета, количество позиций и итог в копейках.',
         response: {
-          200: { description: 'Список заявок', ...jsonContent(OrderListResponseSchema) },
+          200: { ...OrderListResponseSchema, description: 'Список заявок' },
         },
       },
     },
@@ -248,7 +269,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           'Возвращает документ заявки (`order`) и производные блоки: `summary` (итог и счётчики), `status` (этап, оплата, эффективное состояние кабинета), `invoice` (счёт), `meta` (версия и даты), `links`. Используется кабинетом покупателя на стенде и админкой.',
         params: NumberParamSchema,
         response: {
-          200: { description: 'Заявка с производными блоками', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Заявка с производными блоками' },
           404: errorResponses[404],
         },
       },
@@ -264,13 +285,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         tags: ['Заявки'],
         summary: 'Полностью заменить документ заявки (JSON-редактор)',
         description:
-          'Принимает полный редактируемый документ заявки — тот же объект `order`, который возвращает `GET`. Используется JSON-редактором CRM. Сервер пересчитывает `lineTotalKopecks` и итог, проверяет бизнес-правила (пары «этап → оплата», статусы позиций, полноту подбора). Если документ не изменился, версия не увеличивается. **Требует Basic-аутентификацию.**',
+          'Принимает полный редактируемый документ заявки — тот же объект `order`, который возвращает `GET`. Используется JSON-редактором CRM. Сервер пересчитывает `lineTotalKopecks` и итог, проверяет бизнес-правила (пары «этап → оплата», статусы позиций, полноту подбора). Если документ не изменился, версия не увеличивается. Поддерживает заголовок `If-Match` для защиты от перезаписи чужой версии. **Требует Basic-аутентификацию.**',
         security: auth,
         params: NumberParamSchema,
         querystring: ChangeSourceQuerySchema,
         body: OrderDocumentInputSchema,
         response: {
-          200: { description: 'Обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Обновлённая заявка' },
           ...errorResponses,
         },
       },
@@ -278,7 +299,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request) => {
       const source: ChangeSource = request.query.source === 'form' ? 'form' : 'json'
       const action = source === 'form' ? 'Сохранение из формы CRM' : 'Сохранение из JSON-редактора'
-      return store.replaceOrder(request.params.number, request.body, source, action)
+      return store.replaceOrder(
+        request.params.number,
+        request.body,
+        source,
+        action,
+        parseIfMatch(request.headers['if-match']),
+      )
     },
   )
 
@@ -290,18 +317,24 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         tags: ['Заявки'],
         summary: 'Частично обновить заявку',
         description:
-          'Меняет только переданные поля верхнего уровня: `stage`, `paymentState`, `payer` (частичное слияние) и/или `items` (полная замена массива). Удобно для смены статуса или реквизитов без отправки всего документа. Результат проходит те же проверки, что и `PUT`. **Требует Basic-аутентификацию.**',
+          'Меняет только переданные поля верхнего уровня: `stage`, `paymentState`, `payer` (частичное слияние) и/или `items` (полная замена массива). Удобно для смены статуса или реквизитов без отправки всего документа. Результат проходит те же проверки, что и `PUT`. Поддерживает `If-Match`. **Требует Basic-аутентификацию.**',
         security: auth,
         params: NumberParamSchema,
         body: OrderPatchSchema,
         response: {
-          200: { description: 'Обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Обновлённая заявка' },
           ...errorResponses,
         },
       },
     },
     async (request) =>
-      store.patchOrder(request.params.number, request.body, 'api' as ChangeSource, 'Частичное обновление через API'),
+      store.patchOrder(
+        request.params.number,
+        request.body,
+        'api' as ChangeSource,
+        'Частичное обновление через API',
+        parseIfMatch(request.headers['if-match']),
+      ),
   )
 
   app.post(
@@ -312,11 +345,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         tags: ['Заявки'],
         summary: 'Сбросить заявку к демо-данным',
         description:
-          'Возвращает заявку к исходному состоянию из `src/data/order.json`: этап «Подбираем товары», предварительный счёт, 9 подобранных позиций и 1 ожидающая. Создаёт новую версию и запись в истории. **Требует Basic-аутентификацию.**',
+          'Возвращает заявку к исходному состоянию из `src/data/order.json`: этап «Подбираем товары», предварительный счёт, 9 подобранных позиций и 1 ожидающая. Если документ уже совпадает с демо-данными, версия не меняется и запись в истории не добавляется. **Требует Basic-аутентификацию.**',
         security: auth,
         params: NumberParamSchema,
         response: {
-          200: { description: 'Заявка сброшена к демо-данным', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Заявка сброшена к демо-данным' },
           401: errorResponses[401],
           404: errorResponses[404],
         },
@@ -335,7 +368,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           'Метаданные счёта, привязанного к текущему состоянию оплаты: тип (`none` / `preliminary` / `final`), номер, заголовок, относительная ссылка на PDF и пояснение. PDF-файлы на стенде статические (учебные).',
         params: NumberParamSchema,
         response: {
-          200: { description: 'Информация о счёте', ...jsonContent(InvoiceInfoSchema) },
+          200: { ...InvoiceInfoSchema, description: 'Информация о счёте' },
           404: errorResponses[404],
         },
       },
@@ -353,7 +386,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           'Журнал версий: кто/что изменил (источник `form`, `json`, `api`, `item`, `reset`, `seed`), когда и какие поля документа были затронуты. Записи идут от новых к старым (до 200 последних).',
         params: NumberParamSchema,
         response: {
-          200: { description: 'История изменений', ...jsonContent(HistoryResponseSchema) },
+          200: { ...HistoryResponseSchema, description: 'История изменений' },
           404: errorResponses[404],
         },
       },
@@ -376,13 +409,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         params: NumberParamSchema,
         body: OrderItemInputSchema,
         response: {
-          201: { description: 'Позиция добавлена, возвращена обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          201: { ...OrderResponseSchema, description: 'Позиция добавлена, возвращена обновлённая заявка' },
           ...errorResponses,
         },
       },
     },
     async (request, reply) => {
-      const result = await store.addItem(request.params.number, request.body as Omit<OrderItem, 'id'>)
+      const result = await store.addItem(
+        request.params.number,
+        request.body as Omit<OrderItem, 'id'>,
+        parseIfMatch(request.headers['if-match']),
+      )
       return reply.code(201).send(result)
     },
   )
@@ -400,13 +437,18 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         params: ItemParamsSchema,
         body: OrderItemInputSchema,
         response: {
-          200: { description: 'Позиция заменена, возвращена обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Позиция заменена, возвращена обновлённая заявка' },
           ...errorResponses,
         },
       },
     },
     async (request) =>
-      store.replaceItem(request.params.number, Number(request.params.itemId), request.body as Omit<OrderItem, 'id'>),
+      store.replaceItem(
+        request.params.number,
+        Number(request.params.itemId),
+        request.body as Omit<OrderItem, 'id'>,
+        parseIfMatch(request.headers['if-match']),
+      ),
   )
 
   app.patch(
@@ -422,13 +464,18 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         params: ItemParamsSchema,
         body: OrderItemPatchSchema,
         response: {
-          200: { description: 'Позиция изменена, возвращена обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Позиция изменена, возвращена обновлённая заявка' },
           ...errorResponses,
         },
       },
     },
     async (request) =>
-      store.patchItem(request.params.number, Number(request.params.itemId), request.body as Record<string, unknown>),
+      store.patchItem(
+        request.params.number,
+        Number(request.params.itemId),
+        request.body as Record<string, unknown>,
+        parseIfMatch(request.headers['if-match']),
+      ),
   )
 
   app.delete(
@@ -443,12 +490,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         security: auth,
         params: ItemParamsSchema,
         response: {
-          200: { description: 'Позиция удалена, возвращена обновлённая заявка', ...jsonContent(OrderResponseSchema) },
+          200: { ...OrderResponseSchema, description: 'Позиция удалена, возвращена обновлённая заявка' },
           ...errorResponses,
         },
       },
     },
-    async (request) => store.deleteItem(request.params.number, Number(request.params.itemId)),
+    async (request) =>
+      store.deleteItem(
+        request.params.number,
+        Number(request.params.itemId),
+        parseIfMatch(request.headers['if-match']),
+      ),
   )
 
   /* -------------------------- Обработка ошибок ----------------------------- */
@@ -527,7 +579,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       })
     })
 
-    adminScope.get('/admin', async (_request, reply) => {
+    adminScope.get('/admin', { schema: { hide: true } }, async (_request, reply) => {
       reply.header('Location', '/admin/')
       return reply.code(302).send()
     })

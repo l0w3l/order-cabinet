@@ -358,6 +358,8 @@ export function buildOrderViewFromApi(baseOrder: BaseOrder, response: ApiOrderRe
     matchedCount,
     pendingCount,
     totalKopecks: matchedCount > 0 ? totalKopecks : null,
+    proposedExtraKopecks: proposedKopecks,
+    potentialTotalKopecks: matchedCount > 0 ? totalKopecks + proposedKopecks : null,
     totalFinal,
     totalTitle: definition.content.totalTitle,
     totalBadge: definition.content.totalBadge,

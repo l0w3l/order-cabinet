@@ -201,6 +201,8 @@ describe('buildOrderViewFromApi: уточнение и динамические 
 
     expect(view.scenarioId).toBe('clarification')
     expect(view.totalKopecks).toBe(13178600)
+    expect(view.proposedExtraKopecks).toBe(498000)
+    expect(view.potentialTotalKopecks).toBe(13676600)
     expect(view.pendingCount).toBe(1)
     expect(view.pendingItems[0]?.proposedOffer).toEqual({
       supplierName: 'Тройник ПВХ для наружной канализации DN160/110, 45°',

@@ -66,13 +66,37 @@ async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
   await rename(tmpPath, filePath)
 }
 
-async function readJsonIfExists<T>(filePath: string): Promise<T | null> {
+interface ReadJsonResult<T> {
+  exists: boolean
+  value: T | null
+  error: string | null
+}
+
+async function readJsonFile<T>(filePath: string): Promise<ReadJsonResult<T>> {
+  let raw: string
   try {
-    const raw = await readFile(filePath, 'utf8')
-    return JSON.parse(raw) as T
+    raw = await readFile(filePath, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { exists: false, value: null, error: null }
+    }
+    return { exists: true, value: null, error: error instanceof Error ? error.message : String(error) }
+  }
+  try {
+    return { exists: true, value: JSON.parse(raw) as T, error: null }
+  } catch (error) {
+    return { exists: true, value: null, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Битый файл не удаляем: переносим рядом с резервным именем, чтобы данные можно было спасти. */
+async function quarantineFile(filePath: string, reason: string): Promise<void> {
+  const backupPath = `${filePath}.corrupt-${Date.now()}`
+  try {
+    await rename(filePath, backupPath)
+    process.emitWarning(`${reason} Резервная копия: ${backupPath}`)
+  } catch {
+    process.emitWarning(`${reason} Резервную копию создать не удалось.`)
   }
 }
 
@@ -118,20 +142,86 @@ export class OrderStore {
     const orderFile = join(dataDir, 'order.json')
     const historyFile = join(dataDir, 'history.json')
 
-    const persisted = await readJsonIfExists<PersistedOrder>(orderFile)
-    const history = await readJsonIfExists<HistoryEntry[]>(historyFile)
+    const orderRead = await readJsonFile<PersistedOrder>(orderFile)
+    const historyRead = await readJsonFile<HistoryEntry[]>(historyFile)
+    const now = new Date().toISOString()
 
-    if (persisted && history && Array.isArray(history)) {
-      // Данные на диске тоже проходят проверку: битый файл не должен ронять API молча.
+    let persisted: PersistedOrder | null = null
+    if (orderRead.value !== null) {
       try {
-        persisted.order = validateAndNormalizeDocument(persisted.order)
-        return new OrderStore(dataDir, seedFactory, maxHistory, persisted, history)
-      } catch {
-        // Повреждённый файл заменяем seed-документом ниже.
+        const raw = orderRead.value as Partial<PersistedOrder>
+        const order = validateAndNormalizeDocument(raw.order)
+        const rawMeta = raw.meta
+        const validMeta = rawMeta !== undefined && rawMeta !== null
+        persisted = {
+          order,
+          meta: {
+            version:
+              validMeta && Number.isInteger(rawMeta.version) && rawMeta.version > 0
+                ? rawMeta.version
+                : 1,
+            createdAt:
+              validMeta && typeof rawMeta.createdAt === 'string' && rawMeta.createdAt
+                ? rawMeta.createdAt
+                : now,
+            updatedAt:
+              validMeta && typeof rawMeta.updatedAt === 'string' && rawMeta.updatedAt
+                ? rawMeta.updatedAt
+                : now,
+          },
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        await quarantineFile(
+          orderFile,
+          `order.json не прошёл проверку (${message}). Заявка пересоздана из демо-данных.`,
+        )
       }
+    } else if (orderRead.exists) {
+      await quarantineFile(
+        orderFile,
+        `Не удалось прочитать order.json (${orderRead.error ?? 'неизвестная ошибка'}). Заявка пересоздана из демо-данных.`,
+      )
     }
 
-    const now = new Date().toISOString()
+    if (persisted) {
+      // Валидная заявка важнее журнала: при отсутствии или порче history.json
+      // сохраняем order.json и восстанавливаем историю, а не откатываемся к seed.
+      let history: HistoryEntry[] | null =
+        historyRead.value !== null && Array.isArray(historyRead.value) ? historyRead.value : null
+
+      if (history === null && historyRead.exists) {
+        await quarantineFile(
+          historyFile,
+          `history.json повреждён (${historyRead.error ?? 'ожидался массив'}). Журнал восстановлен.`,
+        )
+      }
+
+      if (history === null) {
+        history = [
+          {
+            version: persisted.meta.version,
+            at: persisted.meta.updatedAt,
+            source: 'seed',
+            action: historyRead.exists
+              ? 'Журнал изменений восстановлен при запуске'
+              : 'Журнал изменений создан по сохранённой заявке',
+            changed: [],
+          },
+        ]
+        await writeJsonAtomic(historyFile, history)
+      }
+
+      return new OrderStore(dataDir, seedFactory, maxHistory, persisted, history)
+    }
+
+    if (historyRead.exists && historyRead.value === null) {
+      await quarantineFile(
+        historyFile,
+        `history.json повреждён (${historyRead.error ?? 'неизвестная ошибка'}). Журнал пересоздан.`,
+      )
+    }
+
     const order = seedFactory()
     const initialState: PersistedOrder = {
       order,
@@ -155,6 +245,18 @@ export class OrderStore {
 
   private notFound(number: string): ApiError {
     return new ApiError(404, 'ORDER_NOT_FOUND', `Заявка №${number} не найдена`)
+  }
+
+  private assertVersion(expectedVersion: number | undefined): void {
+    if (expectedVersion === undefined) return
+    if (expectedVersion !== this.state.meta.version) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `Заявка уже изменена другим запросом: версия на сервере ${this.state.meta.version}, ожидалась ${expectedVersion}. Загрузите актуальные данные и повторите.`,
+        [{ path: 'If-Match', message: `Актуальная версия: ${this.state.meta.version}` }],
+      )
+    }
   }
 
   private assertNumber(number: string): void {
@@ -262,18 +364,32 @@ export class OrderStore {
     return candidate
   }
 
-  replaceOrder(number: string, input: unknown, source: ChangeSource, action: string): Promise<OrderResponse> {
+  replaceOrder(
+    number: string,
+    input: unknown,
+    source: ChangeSource,
+    action: string,
+    expectedVersion?: number,
+  ): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       const candidate = validateAndNormalizeDocument(input)
       this.ensureDocumentNumber(candidate, number)
       return this.commit(candidate, source, action)
     })
   }
 
-  patchOrder(number: string, patch: unknown, source: ChangeSource, action: string): Promise<OrderResponse> {
+  patchOrder(
+    number: string,
+    patch: unknown,
+    source: ChangeSource,
+    action: string,
+    expectedVersion?: number,
+  ): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       const candidateInput = mergePatch(this.state.order, patch)
       const candidate = validateAndNormalizeDocument(candidateInput)
       return this.commit(candidate, source, action)
@@ -288,9 +404,10 @@ export class OrderStore {
     })
   }
 
-  addItem(number: string, itemInput: Omit<OrderItem, 'id'>): Promise<OrderResponse> {
+  addItem(number: string, itemInput: Omit<OrderItem, 'id'>, expectedVersion?: number): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       const nextId = this.state.order.items.reduce((max, item) => Math.max(max, item.id), 0) + 1
       const candidate = this.withAutoAdvance({
         ...this.state.order,
@@ -300,9 +417,15 @@ export class OrderStore {
     })
   }
 
-  replaceItem(number: string, itemId: number, itemInput: Omit<OrderItem, 'id'>): Promise<OrderResponse> {
+  replaceItem(
+    number: string,
+    itemId: number,
+    itemInput: Omit<OrderItem, 'id'>,
+    expectedVersion?: number,
+  ): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       const index = this.state.order.items.findIndex((item) => item.id === itemId)
       if (index === -1) {
         throw new ApiError(404, 'ITEM_NOT_FOUND', `Позиция №${itemId} не найдена в заявке №${number}`)
@@ -313,9 +436,15 @@ export class OrderStore {
     })
   }
 
-  patchItem(number: string, itemId: number, patch: Record<string, unknown>): Promise<OrderResponse> {
+  patchItem(
+    number: string,
+    itemId: number,
+    patch: Record<string, unknown>,
+    expectedVersion?: number,
+  ): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       const index = this.state.order.items.findIndex((item) => item.id === itemId)
       if (index === -1) {
         throw new ApiError(404, 'ITEM_NOT_FOUND', `Позиция №${itemId} не найдена в заявке №${number}`)
@@ -328,9 +457,10 @@ export class OrderStore {
     })
   }
 
-  deleteItem(number: string, itemId: number): Promise<OrderResponse> {
+  deleteItem(number: string, itemId: number, expectedVersion?: number): Promise<OrderResponse> {
     return this.enqueue(async () => {
       this.assertNumber(number)
+      this.assertVersion(expectedVersion)
       if (!this.state.order.items.some((item) => item.id === itemId)) {
         throw new ApiError(404, 'ITEM_NOT_FOUND', `Позиция №${itemId} не найдена в заявке №${number}`)
       }

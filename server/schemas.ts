@@ -2,7 +2,7 @@
  * JSON-схемы (TypeBox) для валидации запросов Fastify и генерации OpenAPI/Swagger.
  * Это же — документация контракта: описания и примеры полей попадают в Swagger UI.
  */
-import { Type, type SchemaOptions, type TSchema } from '@sinclair/typebox'
+import { Type, type SchemaOptions } from '@sinclair/typebox'
 import { ITEM_STATUSES, PAYMENT_STATES, STAGES } from './domain'
 
 function stringEnum<T extends string>(values: readonly T[], options: SchemaOptions = {}) {
@@ -76,7 +76,7 @@ export const PayerSchema = Type.Object(
       examples: ['buyer@example.com'],
     }),
   },
-  { description: 'Реквизиты покупателя и плательщика' },
+  { description: 'Реквизиты покупателя и плательщика', additionalProperties: false },
 )
 
 const nullableString = (description: string, maxLength = 500) =>
@@ -140,6 +140,7 @@ export const OrderItemInputSchema = Type.Object(
   {
     description:
       'Данные позиции для создания/замены. id назначается сервером (POST) или берётся из URL (PUT/PATCH). Для pending поля supplierName, supplierSku, unitPriceKopecks и shippingEta должны быть null',
+    additionalProperties: false,
   },
 )
 
@@ -149,12 +150,13 @@ export const OrderItemWithIdInputSchema = Type.Object(
     ...itemFields,
     lineTotalKopecks: lineTotalInput,
   },
-  { description: 'Позиция в составе полного документа заявки' },
+  { description: 'Позиция в составе полного документа заявки', additionalProperties: false },
 )
 
 export const OrderItemPatchSchema = Type.Partial(OrderItemInputSchema, {
   description:
     'Частичное изменение позиции: передаются только изменяемые поля. Для смены статуса на matched/proposed нужно передать supplierName, supplierSku, unitPriceKopecks и shippingEta; при переводе в pending — обнулить их (null)',
+  additionalProperties: false,
 })
 
 /* -------------------------------- Заявка ---------------------------------- */
@@ -185,6 +187,7 @@ export const OrderDocumentInputSchema = Type.Object(
   {
     description:
       'Полный редактируемый документ заявки (режим JSON-редактора). Сервер проверяет бизнес-правила и пересчитывает lineTotalKopecks; при ошибках возвращает 422 со списком путей',
+    additionalProperties: false,
   },
 )
 
@@ -192,7 +195,12 @@ export const OrderPatchSchema = Type.Object(
   {
     stage: Type.Optional(StageSchema),
     paymentState: Type.Optional(PaymentStateSchema),
-    payer: Type.Optional(Type.Partial(PayerSchema, { description: 'Частичное обновление реквизитов (переданные поля заменяются)' })),
+    payer: Type.Optional(
+      Type.Partial(PayerSchema, {
+        description: 'Частичное обновление реквизитов (переданные поля заменяются)',
+        additionalProperties: false,
+      }),
+    ),
     items: Type.Optional(
       Type.Array(OrderItemWithIdInputSchema, {
         minItems: 1,
@@ -204,6 +212,7 @@ export const OrderPatchSchema = Type.Object(
   {
     description:
       'Частичное обновление заявки: любые из полей stage, paymentState, payer, items. Этап и состояние оплаты должны оставаться согласованной парой',
+    additionalProperties: false,
   },
 )
 
@@ -365,14 +374,8 @@ export const ErrorResponseSchema = Type.Object(
 
 export const errorResponses = {
   400: { description: 'Некорректный JSON или параметры запроса', content: { 'application/json': { schema: ErrorResponseSchema } } },
+  409: { description: 'Конфликт версий: заявка уже изменена (If-Match не совпал с текущей версией)', content: { 'application/json': { schema: ErrorResponseSchema } } },
   401: { description: 'Требуется Basic-аутентификация администратора', content: { 'application/json': { schema: ErrorResponseSchema } } },
   404: { description: 'Заявка или позиция не найдены', content: { 'application/json': { schema: ErrorResponseSchema } } },
   422: { description: 'Нарушены бизнес-правила документа (подробности в error.details)', content: { 'application/json': { schema: ErrorResponseSchema } } },
 } as const
-
-export const jsonContent = <T extends TSchema>(schema: T, example?: unknown) => ({
-  'application/json': {
-    schema,
-    ...(example !== undefined ? { example } : {}),
-  },
-})

@@ -11,3 +11,4 @@ server/data
 *.log
 materials.zip
 README.md
+server/**/*.test.ts

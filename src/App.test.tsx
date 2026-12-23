@@ -59,6 +59,40 @@ describe('Кабинет покупателя: базовый сценарий',
     }
   })
 
+  it('показывает сводку фактов, формулу будущего итога и состав счёта', () => {
+    openAt()
+
+    expect(screen.getByTestId('order-facts')).toHaveTextContent('Подобрано 9 из 10')
+    expect(plain(screen.getByTestId('order-fact-total-value').textContent)).toBe('131 786 ₽')
+    expect(screen.getByTestId('order-fact-awaiting')).toHaveTextContent('Ожидают подбора: 1')
+    expect(screen.getByTestId('order-fact-action')).toHaveTextContent('Действий не требуется')
+
+    const forecast = screen.getByTestId('total-forecast')
+    expect(forecast).toHaveTextContent('Итог может измениться')
+    expect(plain(forecast.textContent)).toContain('131 786 ₽ + стоимость позиции № 10')
+
+    expect(screen.getByTestId('invoice-scope')).toHaveTextContent('В счёт включены 9 позиций из 10')
+    // На статическом хостинге нет бейджа LIVE API, но есть ссылка на стенд с API
+    expect(screen.queryByTestId('live-badge')).not.toBeInTheDocument()
+    expect(screen.getByTestId('footer-stand-link')).toHaveAttribute(
+      'href',
+      'https://order-cabinet.176-123-168-35.sslip.io/',
+    )
+  })
+
+  it('сообщает о начале скачивания счёта', async () => {
+    const user = userEvent.setup()
+    openAt()
+
+    const link = downloadLinks()[0]!
+    link.addEventListener('click', (event) => event.preventDefault())
+    await user.click(link)
+
+    expect(screen.getByTestId('toast')).toHaveTextContent(
+      'Скачивание счёта началось: invoice-demo.pdf',
+    )
+  })
+
   it('откатывается к базовому сценарию при неизвестном значении в URL', () => {
     openAt('?scenario=unknown-scenario')
 
@@ -152,6 +186,9 @@ describe('Сценарий «Заявка получена»', () => {
 
     expect(screen.getByTestId('status-title')).toHaveTextContent('Заявка получена')
     expect(screen.getByTestId('order-total')).toHaveTextContent('Пока не рассчитан')
+    expect(screen.getByTestId('order-fact-total')).toHaveTextContent('Итог пока не рассчитан')
+    expect(screen.getByTestId('order-fact-awaiting')).toHaveTextContent('Ожидают подбора: 10')
+    expect(screen.queryByTestId('total-forecast')).not.toBeInTheDocument()
     expect(screen.getByTestId('invoice-card')).toHaveTextContent('Счёт ещё не сформирован')
     expect(screen.getByTestId('payment-status')).toHaveTextContent('Счёт не выставлен')
     expect(screen.getAllByTestId('item-pending')).toHaveLength(10)
@@ -189,6 +226,14 @@ describe('Действия покупателя в прототипе', () => {
     expect(screen.getByTestId('primary-action')).toHaveTextContent('Подтвердить вариант')
     expect(plain(screen.getByTestId('order-total').textContent)).toBe('131 786 ₽')
 
+    // Сводка и формула итога объясняют, что вариант ещё не в сумме
+    expect(screen.getByTestId('order-fact-proposed')).toHaveTextContent('Ждут подтверждения: 1')
+    expect(screen.getByTestId('order-fact-action')).toHaveTextContent('Нужно ваше действие')
+    expect(plain(screen.getByTestId('total-forecast').textContent)).toContain(
+      'После подтверждения варианта 131 786 ₽ + 4 980 ₽ = 136 766 ₽',
+    )
+    expect(plain(screen.getByTestId('potential-total').textContent)).toBe('136 766 ₽')
+
     // В карточке позиции покупатель видит вариант, который ему предлагают подтвердить
     const proposed = screen.getAllByTestId('item-proposed')
     expect(proposed).toHaveLength(1)
@@ -207,6 +252,12 @@ describe('Действия покупателя в прототипе', () => {
     expect(plain(screen.getByTestId('order-total').textContent)).toBe('136 766 ₽')
     expect(screen.getByTestId('payment-status')).toHaveTextContent('Ожидает оплаты')
     expect(screen.getByTestId('toast')).toHaveTextContent('ответ покупателя принят')
+    expect(plain(screen.getByTestId('toast').textContent)).toContain('131 786 ₽ → 136 766 ₽')
+    expect(screen.queryByTestId('total-forecast')).not.toBeInTheDocument()
+    expect(screen.getByTestId('order-fact-all-done')).toHaveTextContent('Все оценены')
+    expect(screen.getByTestId('invoice-scope')).toHaveTextContent(
+      'В счёт включены все 10 позиций',
+    )
     expect(window.location.search).toBe('?scenario=offer_ready')
   })
 
@@ -371,6 +422,41 @@ describe('Режим стенда: заявка из API', () => {
     expect(screen.getAllByTestId('item-matched')).toHaveLength(10)
     expect(plain(screen.getByTestId('action-banner').textContent)).toContain('139 786 ₽')
     expect(downloadLinks()[0]?.getAttribute('href')).toContain('invoices/invoice-demo-853933-unpaid.pdf')
+
+    // На стенде видны признаки живых данных и ссылки на инструменты
+    expect(screen.getByTestId('live-badge')).toHaveTextContent('Live API')
+    expect(screen.getByTestId('live-updated')).toHaveTextContent('обновлено')
+    expect(screen.getByTestId('footer-api-link')).toHaveAttribute('href', 'api/orders/853933')
+    expect(screen.getByTestId('footer-crm-link')).toHaveAttribute('href', './admin/')
+    expect(screen.getByTestId('footer-docs-link')).toHaveAttribute('href', './docs')
+    expect(screen.queryByTestId('footer-stand-link')).not.toBeInTheDocument()
+  })
+
+  it('если API стенда недоступен, показывает предупреждение и позволяет повторить запрос', async () => {
+    const user = userEvent.setup()
+    const live = liveFixture()
+    live.order.payer.name = 'ООО «Ромашка»'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('API down'))
+
+    openAt()
+    await waitFor(() => expect(screen.getByTestId('api-notice')).toBeInTheDocument())
+    expect(screen.getByTestId('api-notice')).toHaveTextContent(
+      'Не удалось загрузить заявку из API — показаны встроенные демо-данные.',
+    )
+    expect(document.getElementById('top')).toHaveAttribute('data-live', 'false')
+    expect(plain(screen.getByTestId('order-total').textContent)).toBe('131 786 ₽')
+
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+      json: async () => live,
+    } as unknown as Response)
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
+
+    await waitFor(() => expect(document.getElementById('top')).toHaveAttribute('data-live', 'true'))
+    expect(screen.queryByTestId('api-notice')).not.toBeInTheDocument()
+    expect(screen.getByTestId('payer-name')).toHaveTextContent('ООО «Ромашка»')
   })
 
   it('в live-режиме диалог оплаты не уводит в демо-сценарий, а подсказывает API', async () => {

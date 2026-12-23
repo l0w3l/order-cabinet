@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { FastifyInstance } from 'fastify'
@@ -639,6 +639,106 @@ describe('OpenAPI / Swagger', () => {
     expect(spec.paths['/api/orders/{number}/items']?.post?.security).toEqual([{ basicAuth: [] }])
     expect(spec.paths['/api/orders/{number}']?.get?.security).toBeUndefined()
     expect(spec.paths['/api/orders/{number}']?.put?.requestBody).toBeDefined()
+
+    // Схемы ответов должны быть настоящими JSON-схемами, а не двойной обёрткой content
+    const schemaOf = (path: string, method: string, status: string) =>
+      (
+        spec.paths[path]?.[method] as {
+          responses?: Record<string, { content?: { 'application/json'?: { schema?: Record<string, unknown> } } }>
+        }
+      )?.responses?.[status]?.content?.['application/json']?.schema
+
+    const orderResponseSchema = schemaOf('/api/orders/{number}', 'get', '200')
+    expect(orderResponseSchema?.type).toBe('object')
+    expect(Object.keys((orderResponseSchema?.properties as Record<string, unknown>) ?? {})).toEqual(
+      expect.arrayContaining(['order', 'summary', 'status', 'invoice', 'meta', 'links']),
+    )
+    expect(orderResponseSchema?.['application/json']).toBeUndefined()
+
+    const createdSchema = schemaOf('/api/orders/{number}/items', 'post', '201')
+    expect(createdSchema?.type).toBe('object')
+    expect((createdSchema?.properties as Record<string, unknown>)?.order).toBeDefined()
+
+    const errorSchema = schemaOf('/api/orders/{number}', 'get', '404')
+    expect((errorSchema?.properties as Record<string, unknown>)?.error).toBeDefined()
+
+    // Служебная админка не должна попадать в публичную спецификацию API
+    expect(spec.paths['/admin']).toBeUndefined()
+    expect(spec.paths['/admin/']).toBeUndefined()
+  })
+
+  it('400: PATCH позиции с неизвестным полем отклоняется, а не молча игнорируется', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/api/orders/853933/items/10',
+      headers: { authorization: AUTH },
+      payload: { foo: 1 },
+    })
+    expect(response.statusCode).toBe(400)
+    expect((response.json() as ErrorBody).error.code).toBe('BAD_REQUEST')
+  })
+
+  it('422: на этапе «Заявка получена» нельзя оставить позицию в статусе proposed', async () => {
+    const order = (await getOrder()).order
+    const tenth = order.items.find((item) => item.id === 10)!
+    tenth.status = 'proposed'
+    tenth.supplierName = 'Тройник ПВХ'
+    tenth.supplierSku = 'DEMO-010'
+    tenth.unitPriceKopecks = 124500
+    tenth.shippingEta = '5-7 рабочих дней'
+    order.stage = 'received'
+    order.paymentState = 'not_billed'
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH },
+      payload: order,
+    })
+    expect(response.statusCode).toBe(422)
+    const body = response.json() as ErrorBody
+    expect(body.error.details?.some((issue) => issue.path === 'stage')).toBe(true)
+  })
+
+  it('409: If-Match с устаревшей версией не даёт перезаписать чужие изменения', async () => {
+    const current = await getOrder()
+    const version = current.meta.version
+    const order = current.order
+    order.payer = { ...order.payer, name: 'ООО «Ромашка»' }
+
+    const stale = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH, 'if-match': `"${version - 1}"` },
+      payload: order,
+    })
+    expect(stale.statusCode).toBe(409)
+    const staleBody = stale.json() as ErrorBody
+    expect(staleBody.error.code).toBe('VERSION_CONFLICT')
+    expect(staleBody.error.message).toContain(String(version))
+    expect((await getOrder()).order.payer.name).toBe('ООО Учебный покупатель')
+
+    const fresh = await app.inject({
+      method: 'PUT',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH, 'if-match': `"${version}"` },
+      payload: order,
+    })
+    expect(fresh.statusCode).toBe(200)
+    const saved = fresh.json() as OrderResponse
+    expect(saved.order.payer.name).toBe('ООО «Ромашка»')
+    expect(saved.meta.version).toBe(version + 1)
+  })
+
+  it('400: некорректный заголовок If-Match отклоняется с понятной ошибкой', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/api/orders/853933',
+      headers: { authorization: AUTH, 'if-match': 'not-a-version' },
+      payload: { payer: { name: 'ООО «Ромашка»' } },
+    })
+    expect(response.statusCode).toBe(400)
+    expect((response.json() as ErrorBody).error.message).toContain('If-Match')
   })
 
   it('GET /docs — Swagger UI открывается', async () => {
@@ -647,5 +747,100 @@ describe('OpenAPI / Swagger', () => {
     const follow = response.statusCode === 302 ? await app.inject({ method: 'GET', url: response.headers.location ?? '/docs/' }) : response
     expect(follow.statusCode).toBe(200)
     expect(follow.body.toLowerCase()).toContain('swagger')
+  })
+})
+
+describe('Сохранность данных хранилища', () => {
+  async function openIsolated(dataDir: string): Promise<FastifyInstance> {
+    const instance = await buildApp({
+      dataDir,
+      distDir: join(workDir, 'dist'),
+      adminDir: join(workDir, 'admin'),
+      seedPath: resolve(root, 'src/data/order.json'),
+      adminUser: ADMIN_USER,
+      adminPassword: ADMIN_PASSWORD,
+    })
+    await instance.ready()
+    return instance
+  }
+
+  async function savedOrderWithPayer(): Promise<{ order: OrderDocument; meta: Record<string, unknown> }> {
+    const order = (await getOrder()).order
+    order.payer = { ...order.payer, name: 'ООО «Ромашка»' }
+    return {
+      order,
+      meta: { version: 7, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' },
+    }
+  }
+
+  it('не откатывает валидный order.json к демо, если history.json отсутствует', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'order-cabinet-recovery-'))
+    const isolated = await openIsolated(dir)
+    try {
+      // Сначала сохраняем заявку через API, затем удаляем только историю и перезапускаем сервер
+      const auth = { authorization: AUTH }
+      const patch = await isolated.inject({
+        method: 'PATCH',
+        url: '/api/orders/853933',
+        headers: auth,
+        payload: { payer: { name: 'ООО «Ромашка»' } },
+      })
+      expect(patch.statusCode).toBe(200)
+      await rm(join(dir, 'history.json'))
+
+      const restarted = await openIsolated(dir)
+      try {
+        const response = await restarted.inject({ method: 'GET', url: '/api/orders/853933' })
+        expect(response.statusCode).toBe(200)
+        const body = response.json() as OrderResponse
+        expect(body.order.payer.name).toBe('ООО «Ромашка»')
+        expect(body.meta.version).toBe(2)
+        const history = JSON.parse(await readFile(join(dir, 'history.json'), 'utf8')) as unknown[]
+        expect(Array.isArray(history)).toBe(true)
+      } finally {
+        await restarted.close()
+      }
+    } finally {
+      await isolated.close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('сохраняет order.json и восстанавливает журнал, если history.json повреждён', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'order-cabinet-recovery-'))
+    const saved = await savedOrderWithPayer()
+    await writeFile(join(dir, 'order.json'), `${JSON.stringify(saved, null, 2)}\n`)
+    await writeFile(join(dir, 'history.json'), '{ broken json')
+    const isolated = await openIsolated(dir)
+    try {
+      const response = await isolated.inject({ method: 'GET', url: '/api/orders/853933' })
+      expect(response.statusCode).toBe(200)
+      const body = response.json() as OrderResponse
+      expect(body.order.payer.name).toBe('ООО «Ромашка»')
+      expect(body.meta.version).toBe(7)
+      const files = await readdir(dir)
+      expect(files.some((name) => name.startsWith('history.json.corrupt-'))).toBe(true)
+    } finally {
+      await isolated.close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('битый order.json сохраняет в резервную копию и поднимает заявку из демо-данных', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'order-cabinet-recovery-'))
+    await writeFile(join(dir, 'order.json'), '{ broken json')
+    const isolated = await openIsolated(dir)
+    try {
+      const response = await isolated.inject({ method: 'GET', url: '/api/orders/853933' })
+      expect(response.statusCode).toBe(200)
+      const body = response.json() as OrderResponse
+      expect(body.order.payer.name).toBe('ООО Учебный покупатель')
+      expect(body.meta.version).toBe(1)
+      const files = await readdir(dir)
+      expect(files.some((name) => name.startsWith('order.json.corrupt-'))).toBe(true)
+    } finally {
+      await isolated.close()
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

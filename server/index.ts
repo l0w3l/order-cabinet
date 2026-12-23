@@ -16,6 +16,11 @@ const seedPath = resolve(process.env.SEED_PATH ?? resolve(projectRoot, 'src/data
 
 const adminUser = process.env.ADMIN_USER ?? DEFAULT_ADMIN_USER
 const adminPassword = process.env.ADMIN_PASSWORD ?? DEFAULT_ADMIN_PASSWORD
+if (!process.env.ADMIN_PASSWORD) {
+  process.emitWarning(
+    'ADMIN_PASSWORD не задан — используется демо-пароль из README. Для публичного стенда задайте свой пароль через переменную ADMIN_PASSWORD.',
+  )
+}
 
 const app = await buildApp({
   dataDir,

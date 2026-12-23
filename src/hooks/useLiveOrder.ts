@@ -1,7 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ApiOrderResponse } from '../domain/liveOrder'
 
 const ORDER_NUMBER = '853933'
+
+/** Базовый адрес API, который подставляет сервер стенда; на статике — null. */
+export function getApiBase(): string | null {
+  if (typeof window === 'undefined') return null
+  const value = (window as Window & { __ORDER_API_BASE__?: string }).__ORDER_API_BASE__
+  return typeof value === 'string' && value ? value.replace(/\/$/, '') : null
+}
+
+/** Ссылки на инструменты стенда для футера (API, CRM, Swagger). */
+export function getStandLinks(orderNumber: string): { api: string; crm: string; docs: string } | null {
+  const apiBase = getApiBase()
+  if (!apiBase) return null
+  const root = /^https?:\/\//.test(apiBase)
+    ? `${apiBase.replace(/\/api$/, '')}/`
+    : './'
+  return {
+    api: `${apiBase}/orders/${orderNumber}`,
+    crm: `${root}admin/`,
+    docs: `${root}docs`,
+  }
+}
 
 function isApiOrderResponse(value: unknown): value is ApiOrderResponse {
   if (typeof value !== 'object' || value === null) return false
@@ -16,7 +37,15 @@ function isApiOrderResponse(value: unknown): value is ApiOrderResponse {
 
 interface LiveSnapshot {
   key: string
-  data: ApiOrderResponse
+  data: ApiOrderResponse | null
+  failed: boolean
+}
+
+export interface LiveOrderState {
+  data: ApiOrderResponse | null
+  /** Последняя попытка загрузить/обновить заявку из API завершилась ошибкой. */
+  failed: boolean
+  reload: () => void
 }
 
 /**
@@ -25,35 +54,55 @@ interface LiveSnapshot {
  * Сервер стенда подставляет window.__ORDER_API_BASE__ в index.html. На статическом
  * хостинге (GitHub Pages) флага нет — запрос к API не делается вовсе, и кабинет
  * работает на встроенных демо-данных. При возврате на вкладку данные перезапрашиваются,
- * чтобы правки из CRM были видны без перезагрузки.
+ * чтобы правки из CRM были видны без перезагрузки. Устаревшие ответы отбрасываются
+ * (AbortController + счётчик запросов), а ошибка сети показывается, а не скрывается.
  */
-export function useLiveOrder(enabled: boolean): ApiOrderResponse | null {
-  const apiBase =
-    typeof window === 'undefined'
-      ? undefined
-      : (window as Window & { __ORDER_API_BASE__?: string }).__ORDER_API_BASE__
-  const activeKey = enabled && apiBase ? apiBase.replace(/\/$/, '') : null
+export function useLiveOrder(enabled: boolean): LiveOrderState {
+  const apiBase = getApiBase()
+  const activeKey = enabled && apiBase ? apiBase : null
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     if (!activeKey) return
 
     let cancelled = false
+    let requestSeq = 0
+    let controller: AbortController | null = null
+
+    const markFailed = () => {
+      setSnapshot((previous) =>
+        previous?.key === activeKey
+          ? { ...previous, failed: true }
+          : { key: activeKey, data: null, failed: true },
+      )
+    }
 
     const load = async () => {
+      controller?.abort()
+      const currentController = new AbortController()
+      controller = currentController
+      const seq = ++requestSeq
+
       try {
         const response = await fetch(`${activeKey}/orders/${ORDER_NUMBER}`, {
           headers: { Accept: 'application/json' },
+          signal: currentController.signal,
         })
-        if (!response.ok) return
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const contentType = response.headers.get('content-type') ?? ''
-        if (!contentType.includes('application/json')) return
+        if (!contentType.includes('application/json')) throw new Error('Unexpected content type')
         const data: unknown = await response.json()
-        if (!cancelled && isApiOrderResponse(data)) {
-          setSnapshot({ key: activeKey, data })
+        if (cancelled || seq !== requestSeq) return
+        if (isApiOrderResponse(data)) {
+          setSnapshot({ key: activeKey, data, failed: false })
+        } else {
+          markFailed()
         }
       } catch {
-        // API недоступен (офлайн или перезапуск стенда) — остаёмся на встроенных данных.
+        // Отменённый запрос или устаревший ответ не считается ошибкой.
+        if (cancelled || seq !== requestSeq || currentController.signal.aborted) return
+        markFailed()
       }
     }
 
@@ -67,10 +116,14 @@ export function useLiveOrder(enabled: boolean): ApiOrderResponse | null {
 
     return () => {
       cancelled = true
+      controller?.abort()
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
     }
-  }, [activeKey])
+  }, [activeKey, reloadToken])
 
-  return activeKey && snapshot?.key === activeKey ? snapshot.data : null
+  const reload = useCallback(() => setReloadToken((value) => value + 1), [])
+  const current = activeKey && snapshot?.key === activeKey ? snapshot : null
+
+  return { data: current?.data ?? null, failed: current?.failed ?? false, reload }
 }

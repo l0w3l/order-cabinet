@@ -406,11 +406,39 @@
     display: none;
   }
 
+  .group + .group {
+    margin-top: 18px;
+  }
+
+  .groupHead {
+    margin-bottom: 10px;
+  }
+
+  .list {
+    gap: 8px;
+  }
+
   .item {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 12px;
-    padding: 16px;
+    gap: 11px 10px;
+    padding: 14px;
     border-radius: 16px;
+  }
+
+  .supplierBlock,
+  .supplierBlockProposed,
+  .pendingBlock {
+    margin-top: 8px;
+    padding: 8px 10px 9px;
+  }
+
+  .clientName {
+    font-size: 0.95rem;
+  }
+
+  .supplierName {
+    margin-top: 4px;
+    font-size: 0.88rem;
   }
 
   .pos {
@@ -451,7 +479,15 @@
 
   .etaCell {
     grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 8px;
     padding-left: 0;
+  }
+
+  .eta {
+    font-size: 0.79rem;
   }
 
   .pending .cellLabel {
@@ -477,8 +513,8 @@
 
 @media (max-width: 420px) {
   .item {
-    padding: 14px;
-    gap: 12px 10px;
+    padding: 13px;
+    gap: 10px 9px;
   }
 
   .summary {

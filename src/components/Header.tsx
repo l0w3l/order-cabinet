@@ -3,12 +3,11 @@ import { Brand } from './Brand'
 import styles from './Header.module.css'
 
 interface HeaderProps {
-  scenarioLabel: string
   onStartDemo: () => void
   demoOpen: boolean
 }
 
-export function Header({ scenarioLabel, onStartDemo, demoOpen }: HeaderProps) {
+export function Header({ onStartDemo, demoOpen }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={`container ${styles.inner}`}>
@@ -24,14 +23,13 @@ export function Header({ scenarioLabel, onStartDemo, demoOpen }: HeaderProps) {
             onClick={onStartDemo}
             aria-expanded={demoOpen}
             data-testid="open-scenarios"
+            title="Автопоказ всех 7 состояний заявки с паузой и перемоткой"
           >
             <span className={styles.playIcon}><Play size={13} fill="currentColor" aria-hidden="true" /></span>
-            <span className={styles.labelFull}>Демо-тур</span>
-            <span className={styles.labelShort}>Демо</span>
-            <span className={styles.sep}>·</span>
-            <span className={styles.current}>{scenarioLabel}</span>
+            <span className={styles.labelFull}>Демо-тур · все состояния</span>
+            <span className={styles.labelShort}>Демо-тур</span>
             <Sparkles size={15} aria-hidden="true" className={styles.chevron} />
-            <span className="srOnly">— открыть демо-тур</span>
+            <span className="srOnly">— открыть все состояния заявки в демо-туре</span>
           </button>
         </div>
       </div>

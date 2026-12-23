@@ -107,6 +107,10 @@ export interface OrderView {
   pendingCount: number
   /** Итог по оценённым позициям; null, если ещё ничего не оценено. */
   totalKopecks: number | null
+  /** Сумма вариантов, которые ждут подтверждения и пока не входят в итог. */
+  proposedExtraKopecks: number
+  /** Итог, каким он станет после подтверждения всех найденных вариантов. */
+  potentialTotalKopecks: number | null
   /** true, когда все позиции оценены и итог окончательный. */
   totalFinal: boolean
   totalTitle: string
@@ -375,6 +379,12 @@ export function buildOrderView(order: BaseOrder, scenarioId: ScenarioId): OrderV
   const pendingCount = pendingItems.length
   const totalCount = items.length
   const totalKopecks = matchedCount > 0 ? sumLineTotals(matchedItems) : null
+  const proposedExtraKopecks = pendingItems.reduce(
+    (sum, item) => sum + (item.proposedOffer?.lineTotalKopecks ?? 0),
+    0,
+  )
+  const potentialTotalKopecks =
+    totalKopecks === null ? null : totalKopecks + proposedExtraKopecks
   const totalFinal = matchedCount > 0 && pendingCount === 0
 
   const { steps, stageIndex } = buildSteps(definition.stage)
@@ -396,6 +406,8 @@ export function buildOrderView(order: BaseOrder, scenarioId: ScenarioId): OrderV
     matchedCount,
     pendingCount,
     totalKopecks,
+    proposedExtraKopecks,
+    potentialTotalKopecks,
     totalFinal,
     totalTitle: content.totalTitle,
     totalBadge: content.totalBadge,
